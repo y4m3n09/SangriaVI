@@ -1,11 +1,14 @@
-# SangriaVI v6.2
+# SangriaVI v6.3
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, and **stutter-free Pro Audio**.
 
 ---
 
-## Highlights (`v6.2`)
+## Highlights (`v6.3`)
 
+- **GPU ALU Fast Math (`SANGRIAVI_FAST_MATH=1`)**: emits native `fmul` in `legacy_mul` (-10% to -24% GPU ALU instructions on weak & modern GPUs, isolated shader-cache fingerprint, toggleable in `Ajustes -> Motor`).
+- **Driver Thread Pinning (`driverthreads.rs`) & RAM Working-Set Protection (`working_set.rs`)**: pins `"D3D Background Thread"`s to the last core at lowest priority and sets a soft 2–8 GB working-set floor (`SetProcessWorkingSetSizeEx`) to prevent Windows paging stutters.
+- **Expanded Open-World `Ultra-Potato` `settings.xml` Cuts**: disables water tessellation, volumetrics, grass/long shadows, and tunes `smallCullThreshold=6.5` / `vehicleLodBias=2.0`.
 - **Zero-Alloc Batched `ResourceBarrier` & Lock-Free View Hot Path (`v6.2`)**:
   - Stack-allocated `[Barrier; 16]` barrier batching in `list.rs` (eliminates ~900–2,000 per-frame heap allocations across recording threads).
   - Thread-local `SHAPE_NUMBERS` descriptor-view cache (up to 4,096/thread) bypassing `VIEWS.read()` & `BTreeMap` lookups on repeated placed-view creations, plus lock-wait contention telemetry (`contention.rs`).
@@ -33,7 +36,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.2-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.3-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.

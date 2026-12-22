@@ -19,6 +19,7 @@ pub use sangriavi_gpu::frame_phase;
 pub mod modules;
 mod registry;
 pub mod runtime;
+pub mod working_set;
 
 pub use host::HostPolicy;
 pub use registry::{HleExport, HleModule, registry};

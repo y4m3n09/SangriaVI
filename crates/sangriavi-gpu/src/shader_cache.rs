@@ -90,6 +90,7 @@ fn build() -> [u8; 32] {
             // SangriaVI: group packing changes the program's group size and words (emit/lower.rs group_pack);
             // without it here a run with it set was served the unpacked translations of an earlier run.
             "SANGRIAVI_GROUP_PACK",
+            "SANGRIAVI_FAST_MATH",
         ] {
             bytes.extend_from_slice(name.as_bytes());
             bytes.push(b'=');

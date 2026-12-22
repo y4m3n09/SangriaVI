@@ -42,6 +42,8 @@ mod cores;
 pub mod descriptor;
 pub mod device;
 #[cfg(windows)]
+mod driverthreads;
+#[cfg(windows)]
 mod draw;
 #[cfg(windows)]
 mod xmem;

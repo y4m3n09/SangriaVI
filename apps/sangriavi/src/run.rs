@@ -49,6 +49,7 @@ pub fn run(
 
     if execute {
         check_cpu_features()?;
+        sangriavi_hle::working_set::keep();
     }
     // A title that relaunched itself: the old process must be gone first.
     sangriavi_hle::modules::lifecycle::wait_for_previous();
