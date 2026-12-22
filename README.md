@@ -1,10 +1,14 @@
-# SangriaVI v6.1.1
+# SangriaVI v6.2
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, and **stutter-free Pro Audio**.
 
 ---
 
-## Highlights (`v6.1.1`)
+## Highlights (`v6.2`)
+
+- **Zero-Alloc Batched `ResourceBarrier` & Lock-Free View Hot Path (`v6.2`)**:
+  - Stack-allocated `[Barrier; 16]` barrier batching in `list.rs` (eliminates ~900–2,000 per-frame heap allocations across recording threads).
+  - Thread-local `SHAPE_NUMBERS` descriptor-view cache (up to 4,096/thread) bypassing `VIEWS.read()` & `BTreeMap` lookups on repeated placed-view creations, plus lock-wait contention telemetry (`contention.rs`).
 
 - **100.00% Shader & Pipeline Coverage**:
   - `25,783 / 25,783` (`100.00%`) DXIL shader translation + `2,498 / 2,498` (`100.00%`) pre-warmed host PSOs (`10.6×` Turbo parallel compiler).
@@ -29,7 +33,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.1.1-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.2-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.
@@ -47,6 +51,7 @@ cargo build --profile play --bin sangriavi
 C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /optimize+ /out:SangriaVI-Launcher.exe /win32icon:launcher\sangriavi.ico launcher\SangriaVILauncher.cs /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.Management.dll /r:System.Windows.Forms.dll
 ```
 
-## License
+## License & Credits
 
 Licensed under **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE).
+Includes GPL-3.0 performance ideas inspired by the open-source GTA VI PC compatibility community (including `Kosko4578/yotikz` lock-wait & view-cache optimizations).

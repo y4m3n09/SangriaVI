@@ -1245,9 +1245,25 @@ fn words_for(view: View) -> [u32; 2] {
             View::Placed(unordered, resource, desc) => {
                 let (shape, address) = shape_of(*unordered, resource, desc);
                 if address >> PLACED_ADDRESS_BITS == 0 {
-                    // Nearly every placed view has a shape seen before.
-                    let known = views_read().shape_index.get(&shape).copied();
-                    let shape = known.or_else(|| views_write().shape(shape));
+                    // Nearly every placed view has a shape seen before; check thread-local cache first
+                    // (shapes are append-only and immutable) to avoid even a shared RwLock read.
+                    let known = SHAPE_NUMBERS.with_borrow(|kept| kept.get(&shape).copied());
+                    let shape = match known {
+                        Some(at) => Some(at),
+                        None => {
+                            let existing = views_read().shape_index.get(&shape).copied();
+                            let found = existing.or_else(|| views_write().shape(shape));
+                            if let Some(at) = found {
+                                SHAPE_NUMBERS.with_borrow_mut(|kept| {
+                                    if kept.len() >= 4096 {
+                                        kept.clear();
+                                    }
+                                    kept.insert(shape, at);
+                                });
+                            }
+                            found
+                        }
+                    };
                     if let Some(shape) = shape {
                         NAMED_WHOLE[1].fetch_add(1, Relaxed);
                         return placed_words(shape, address);
@@ -1264,8 +1280,15 @@ fn words_for(view: View) -> [u32; 2] {
     views_write().entry(view)
 }
 
+thread_local! {
+    /// Per-thread cache of immutable placed-view shape indices (`Shape -> u32`) to bypass
+    /// `VIEWS` read-lock and `BTreeMap` lookups on hot recording threads.
+    static SHAPE_NUMBERS: std::cell::RefCell<std::collections::HashMap<Shape, u32>> =
+        std::cell::RefCell::new(std::collections::HashMap::new());
+}
+
 fn views_read() -> std::sync::RwLockReadGuard<'static, Views> {
-    VIEWS.read().unwrap_or_else(|e| e.into_inner())
+    crate::contention::read(&VIEWS, crate::contention::VIEWS)
 }
 
 /// [`VIEWS`] held alone. What is made and freed through it is published as well ([`PUBLISHED`]), whatever
@@ -1274,7 +1297,7 @@ fn views_read() -> std::sync::RwLockReadGuard<'static, Views> {
 struct ViewsWrite(std::sync::RwLockWriteGuard<'static, Views>);
 
 fn views_write() -> ViewsWrite {
-    ViewsWrite(VIEWS.write().unwrap_or_else(|e| e.into_inner()))
+    ViewsWrite(crate::contention::write(&VIEWS, crate::contention::VIEWS))
 }
 
 impl ViewsWrite {

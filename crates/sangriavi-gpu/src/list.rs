@@ -934,10 +934,31 @@ extern "system" fn barrier(this: This, count: u32, barriers: *const Barrier) -> 
         }
         // SAFETY: the title passes `count` barriers.
         let barriers = unsafe { std::slice::from_raw_parts(barriers, count as usize) };
-        let mut host: Vec<Barrier> = barriers
-            .iter()
-            .flat_map(|b| host_barrier(list, b).into_iter().chain(plane_twin_barrier(b)))
-            .collect();
+        // Batch all transitions of this barrier call into ONE host `ResourceBarrier` call,
+        // using a zero-allocation stack buffer for small batches (<= 16) and spilling to a Vec only when larger.
+        let mut stack = [UAV_BARRIER; 16];
+        let mut stack_len = 0usize;
+        let mut heap: Vec<Barrier> = Vec::new();
+        let mut push_barrier = |item: Barrier| {
+            if heap.is_empty() && stack_len < stack.len() {
+                stack[stack_len] = item;
+                stack_len += 1;
+            } else {
+                if heap.is_empty() {
+                    heap.reserve(stack_len + 8);
+                    heap.extend_from_slice(&stack[..stack_len]);
+                }
+                heap.push(item);
+            }
+        };
+        for b in barriers {
+            if let Some(hb) = host_barrier(list, b) {
+                push_barrier(hb);
+            }
+            if let Some(tb) = plane_twin_barrier(b) {
+                push_barrier(tb);
+            }
+        }
         // Buffers have host copies, not resources the barrier can name:
         // a barrier on one waits for every shader write before it (unless
         // the list has nothing to wait for: `State::wait_for_writes`).
@@ -945,19 +966,20 @@ extern "system" fn barrier(this: This, count: u32, barriers: *const Barrier) -> 
             b.kind != 1 && !b.first.is_null() && crate::resource::buffer_bytes(b.first).is_some()
         }) && wait_for_writes(this)
         {
-            host.push(UAV_BARRIER);
+            push_barrier(UAV_BARRIER);
             #[cfg(feature = "diagnostics")]
             crate::copystat::add(crate::copystat::C::WaitsForBuffers, 1);
         }
-        if !host.is_empty() {
+        let slice: &[Barrier] = if heap.is_empty() { &stack[..stack_len] } else { &heap };
+        if !slice.is_empty() {
             use windows::Win32::Graphics::Direct3D12::D3D12_RESOURCE_BARRIER;
             const _: () = assert!(size_of::<Barrier>() == size_of::<D3D12_RESOURCE_BARRIER>());
             // SAFETY: the same layout; borrowed resource pointers, never
             // released through this slice.
             let host = unsafe {
                 std::slice::from_raw_parts(
-                    host.as_ptr().cast::<D3D12_RESOURCE_BARRIER>(),
-                    host.len(),
+                    slice.as_ptr().cast::<D3D12_RESOURCE_BARRIER>(),
+                    slice.len(),
                 )
             };
             // SAFETY: an open list and live resources.
