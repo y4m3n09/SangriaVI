@@ -1,0 +1,19 @@
+# Copy to `sangriavi.toml` (git-ignored) and point it at YOUR files.
+# Every path must be OUTSIDE the repository; the tools refuse otherwise.
+# Environment variables (shown below) take precedence over this file.
+# SANGRIAVI_CONFIG selects a different config file.
+
+[paths]
+# Your own dump of the title.     env: SANGRIAVI_GAME_DIR
+game_dir = 'D:\sangriavi-data\game'
+
+# Derived data. Default: %LOCALAPPDATA%\sangriavi\cache.   env: SANGRIAVI_CACHE_DIR
+# cache_dir = 'D:\sangriavi-data\cache'
+
+# What titles save (persistent local storage), kept apart from the cache.
+# Default: %LOCALAPPDATA%\sangriavi\data.   env: SANGRIAVI_DATA_DIR
+# data_dir = 'D:\sangriavi-data\data'
+
+# Other Xbox Series titles used to test platform-level code.
+# env: SANGRIAVI_TEST_TITLES (separated by ';')
+test_titles = []

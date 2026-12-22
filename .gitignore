@@ -1,0 +1,28 @@
+# Build artifacts, binaries & caches
+/target/
+/debug_juego/
+/logs/
+*.exe
+*.dll
+*.log
+*.dmp
+*.pdb
+*.ini
+*.zip
+*.csv
+sangriavi-f1-settings.txt
+SangriaVI-Launcher.ps1
+JUGAR_SANGRIAVI.bat
+
+# Never commit copyrighted game assets or extracted prompt movies
+*.rpf
+*.gfx
+game_scarlett_master.exe
+/sangriavi-shader-dump/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.user
+*.suo
+.vs/

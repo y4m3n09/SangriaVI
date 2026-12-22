@@ -1,0 +1,52 @@
+# SangriaVI v6.1.1
+
+**SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, and **stutter-free Pro Audio**.
+
+---
+
+## Highlights (`v6.1.1`)
+
+- **100.00% Shader & Pipeline Coverage**:
+  - `25,783 / 25,783` (`100.00%`) DXIL shader translation + `2,498 / 2,498` (`100.00%`) pre-warmed host PSOs (`10.6×` Turbo parallel compiler).
+  - Full `SV_Barycentrics` lowering for DirectX 12 Feature Level `11_0` GPUs (Maxwell / Pascal).
+- **Universal FL `11_0` HUD-Less 2× Frame Generation (`SANGRIAVI_SOFT_FG=1`)**:
+  - Works on **any D3D12 Feature Level `11_0` GPU** (including GTX 750 Ti 2 GB, GTX 900/1000, RX 400/500) with **zero RTX / Optical Flow / SM 6.x dependency** (~11 MB VRAM).
+  - Uses RAGE's real per-pixel `R16G16_FLOAT` motion vectors (`planes[0]` pure 3D scene) with 9-tap foreground dilation, $C^\infty$ smooth displacement capping, and photo-consistency fallback — then composites `planes[1]` (subtitles, minimap, compass, prompts) unwarped and razor-sharp on top of both real and interpolated frames.
+  - Dedicated background pacer synchronized to the GPU fence using `CreateWaitableTimerExW(CREATE_WAITABLE_TIMER_HIGH_RESOLUTION)` for exact `dt/2` physical monitor cadence.
+- **2 GB VRAM Playability Stack**:
+  - **WDDM Residency Priority (`ID3D12Device1::SetResidencyPriority`)**: pins active RTs, DSVs, UAVs, and mesh buffers as `HIGH` inside GDDR5 while marking cold 64 MiB texture-pool slabs as `LOW` so they spill gracefully to System RAM.
+  - **Idle Pool Trim (`SANGRIAVI_RIPE_BLOCKS=2`)**: reclaims ~640 MiB of idle pre-allocated VRAM on `<= 3 GiB` GPUs.
+  - **Double-Buffered Compute Mesh Ring (`SANGRIAVI_MESH_BUFFERS=2`)** for overlapping compute mesh emulation + rasterization.
+  - **`PS_BakeDecorations_*` Face-Bake Guarantee**: character skin/face bakes are always `required` so faces never bake black under memory pressure (`passes that made none for lack of room: 0`).
+- **Zero-Stutter Real-Time Audio**:
+  - Elevates XMA decoder, Opus APU, and DSP audio threads to `THREAD_PRIORITY_TIME_CRITICAL` + Windows **MMCSS `"Pro Audio"`** (`avrt.dll`) with zero per-packet heap allocations.
+- **Live 3-Family Button Prompts (`Teclado/Ratón`, `Xbox`, `PlayStation`)**:
+  - Automatic live switching based on the last active input device (includes 1-click `.gfx` prompt generator in the launcher using your own local game files).
+- **Native Pro Launcher (`SangriaVI-Launcher.exe`)**:
+  - Custom frameless dark WPF UI with automatic GPU/VRAM/CPU/Driver detection, 4 audited hardware profiles (`Ultra 2 GB`, `FPS máximos`, `Rendimiento 4-8 GB`, `Equilibrado 12 GB+`), integrated 1-click shader pre-compiler, live F1/F3/F4 (`6,805` RAGE natives) controls, and built-in benchmark analyzer.
+
+---
+
+## Quick Start
+
+1. Download **`SangriaVI-v6.1.1-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+2. Run **`SangriaVI-Launcher.exe`**.
+3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
+4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.
+5. Click **Jugar** (`F1` = Live Graphics Menu · `F3` = Performance HUD · `F4` = Mod Menu).
+
+---
+
+## Building from Source
+
+```powershell
+# Build engine (Thin-LTO + AVX2)
+cargo build --profile play --bin sangriavi
+
+# Build native C# WPF Launcher (.NET Framework 4.x csc.exe)
+C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /optimize+ /out:SangriaVI-Launcher.exe /win32icon:launcher\sangriavi.ico launcher\SangriaVILauncher.cs /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll /r:System.Xaml.dll /r:System.Management.dll /r:System.Windows.Forms.dll
+```
+
+## License
+
+Licensed under **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE).

@@ -1,0 +1,48 @@
+[package]
+name = "sangriavi"
+description = "SangriaVI: High-performance GTA VI PC compatibility layer with 100% DXIL validation & 2 GB VRAM FL 11_0 support."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "sangriavi"
+path = "src/main.rs"
+
+[dependencies]
+sangriavi-core.workspace = true
+sangriavi-pe.workspace = true
+sangriavi-loader.workspace = true
+sangriavi-hle.workspace = true
+sangriavi-gpu.workspace = true
+sangriavi-lua.workspace = true
+sangriavi-menu.workspace = true
+sangriavi-shader = { workspace = true, features = ["host"] }
+sangriavi-game.workspace = true
+anyhow.workspace = true
+blake3.workspace = true
+memchr.workspace = true
+clap.workspace = true
+walkdir.workspace = true
+
+[features]
+default = ["sangriavi-gpu/diagnostics"]
+# NVIDIA DLSS for the title's upscale (SANGRIAVI_UPSCALE=dlss); needs SANGRIAVI_DLSS_SDK.
+dlss = ["sangriavi-gpu/dlss"]
+# Debug-level logs and the debugging switches (frame capture, stack dumps,
+# the host debug layer, scripted keys). Off in a plain release build.
+diagnostics = [
+    "sangriavi-core/diagnostics",
+    "sangriavi-gpu/diagnostics",
+    "sangriavi-hle/diagnostics",
+    "sangriavi-loader/diagnostics",
+    "sangriavi-shader/diagnostics",
+]
+
+# mimalloc as the process allocator (off by default: the system allocator).
+mimalloc = ["sangriavi-hle/mimalloc"]
+
+[lints]
+workspace = true
