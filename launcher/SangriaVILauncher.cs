@@ -80,7 +80,7 @@ namespace SangriaVI
         private bool _modMenu = true;
         private bool _noBary = true;
         private bool _noRT = true;
-        private bool _fastMath = true;
+        private bool _fastMath = false;
         private bool _ultraPotato = true;
         private bool _framePacing = true;
         private bool _antiFreeze = true;
@@ -792,7 +792,7 @@ namespace SangriaVI
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
                 _texMB = RamGB >= 16.0 ? 2048 : 512;
                 _bufMB = 0; _amb = 1.6; _sharpen = 0.85;
-                _noBary = true; _noRT = true; _fastMath = true; _ultraPotato = true; _framePacing = true; _tearing = true;
+                _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _framePacing = true; _tearing = true;
                 _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1;
                 _fsrFg = false; _dlssFg = false; _modMenu = true;
             }
@@ -800,7 +800,7 @@ namespace SangriaVI
             {
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 1; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 0;
                 _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 384; _amb = 1.4;
-                _noBary = IsLegacyGpu; _noRT = true; _fastMath = true; _ultraPotato = false; _framePacing = true;
+                _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true;
                 _softFgMode = IsRTX ? 0 : 1; _shadowRateIdx = 1; _ambientRateIdx = 1;
                 _fsrFg = false; _dlssFg = false;
             }
@@ -808,7 +808,7 @@ namespace SangriaVI
             {
                 _consoleIdx = 0; _resIdx = 2; _scaleIdx = 1; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 1;
                 _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 512; _amb = 1.2;
-                _noBary = IsLegacyGpu; _noRT = true; _fastMath = true; _ultraPotato = false; _framePacing = true;
+                _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true;
                 _softFgMode = 0; _shadowRateIdx = 0; _ambientRateIdx = 0;
                 _fsrFg = false; _dlssFg = false;
             }
@@ -885,7 +885,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.3.0", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.3.1", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -1754,21 +1754,21 @@ namespace SangriaVI
             {
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
                 _texMB = RamGB >= 16 ? 2048 : 512; _bufMB = 0; _amb = 1.6; _sharpen = 0.85;
-                _noBary = true; _noRT = true; _fastMath = true; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1; _fsrFg = false; _dlssFg = false;
+                _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1; _fsrFg = false; _dlssFg = false;
                 SetStatus("Perfil Ultra 2 GB aplicado (" + _texMB + " MB texturas + FAST_MATH + Real MV FG 2x + Sombras/GI 2x).");
             }
             else if (idx == 1)
             {
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
                 _texMB = RamGB >= 16 ? 2048 : 1024; _bufMB = 0; _amb = 1.6; _sharpen = 0.85;
-                _noBary = true; _noRT = true; _fastMath = true; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 2; _ambientRateIdx = 2; _fsrFg = false; _dlssFg = false;
+                _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 2; _ambientRateIdx = 2; _fsrFg = false; _dlssFg = false;
                 SetStatus("Perfil FPS máximos (2 GB) aplicado (" + _texMB + " MB texturas + FAST_MATH + Real MV FG 2x + Sombras/GI 3x).");
             }
             else if (idx == 2)
             {
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 1; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 1;
                 _texMB = RamGB >= 16 ? 2048 : 1536; _bufMB = 384; _amb = 1.4;
-                _noBary = IsLegacyGpu; _noRT = true; _fastMath = true; _ultraPotato = false; _softFgMode = IsRTX ? 0 : 1; _shadowRateIdx = 1; _ambientRateIdx = 1; _fsrFg = false; _dlssFg = false;
+                _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _softFgMode = IsRTX ? 0 : 1; _shadowRateIdx = 1; _ambientRateIdx = 1; _fsrFg = false; _dlssFg = false;
                 SetStatus("Perfil Rendimiento (4-8 GB) aplicado.");
             }
             else if (idx == 3)
@@ -1966,7 +1966,7 @@ namespace SangriaVI
                 check("Env: Ultra 2GB Series S + 720p + 0.3333 + Stretch", cliArgs.Contains("--console series-s") && envB["SANGRIAVI_OUTPUT_S"] == "1280x720" && envB["SANGRIAVI_RENDER_SCALE"] == "0.3333" && envB["SANGRIAVI_UPSCALE"] == "stretch", "Ultra 2GB CLI/Env OK");
                 check("Env: Fast Shaders + Ambient + ModMenu + ViceBeach", envB.ContainsKey("SANGRIAVI_SKIP_SHADER_NAMES") && envB["SANGRIAVI_AMBIENT"] == "1.6" && envB["SANGRIAVI_AMBIENT_FLOOR"] == "2.1" && envB["SANGRIAVI_GAME_ACTIONS"] == "1" && envB["SANGRIAVI_VICE_CITY"] == "1080.0,-1500.0,6.0" && envB["SANGRIAVI_PIPELINE_WAIT_MS"] == "2000" && envB["SANGRIAVI_SHARPEN"] == "0.85", "FastShaders/ModMenu/ViceBeach OK");
                 check("Env: SoftFG 1 + ShadowRate 2 + AmbientRate 2 + FastMath 1 + MeshBuf 2 + Prompts Auto Live", envB["SANGRIAVI_SOFT_FG"] == "1" && envB["SANGRIAVI_SHADOW_RATE"] == "2" && envB["SANGRIAVI_AMBIENT_RATE"] == "2" && envB["SANGRIAVI_FAST_MATH"] == "1" && envB["SANGRIAVI_MESH_BUFFERS"] == "2" && envB["SANGRIAVI_PROMPTS"] == "auto" && envB["SANGRIAVI_PROMPTS_LIVE"] == "1", "SOFT_FG=1 SHADOW_RATE=2 AMBIENT_RATE=2 FAST_MATH=1 MESH_BUFFERS=2 PROMPTS=auto+LIVE");
-                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && _fastMath, "Ultra 2 GB v6.3 restored");
+                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath, "Ultra 2 GB v6.3.1 restored");
             }
             catch (Exception ex)
             {
@@ -2031,7 +2031,7 @@ namespace SangriaVI
             string dumpDir = Directory.Exists(@"D:\sangriavi-shader-dump") ? @"D:\sangriavi-shader-dump" : gameDir;
             string cmd;
             if (mode == "warm")
-                cmd = string.Format("$env:SANGRIAVI_DATA_DIR='{0}\\SangriaVI\\data'; $env:SANGRIAVI_CACHE_DIR='{0}\\SangriaVI\\cache-nvidia-2'; $env:SANGRIAVI_NO_BARYCENTRICS='{1}'; $env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{2}' warm --jobs {3}", local, _noBary ? "1" : "0", bin, _compileJobs);
+                cmd = string.Format("$env:SANGRIAVI_DATA_DIR='{0}\\SangriaVI\\data'; $env:SANGRIAVI_CACHE_DIR='{0}\\SangriaVI\\cache-nvidia-2'; $env:SANGRIAVI_NO_BARYCENTRICS='{1}'; $env:SANGRIAVI_FAST_MATH='{4}'; $env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{2}' warm --jobs {3}", local, _noBary ? "1" : "0", bin, _compileJobs, _fastMath ? "1" : "0");
             else if (mode == "dxil")
                 cmd = string.Format("$env:SANGRIAVI_NO_BARYCENTRICS='1'; $env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{0}' translate --validate --jobs {1} '{2}'", bin, _compileJobs, gameDir);
             else
