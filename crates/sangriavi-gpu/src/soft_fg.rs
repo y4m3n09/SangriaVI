@@ -148,7 +148,7 @@ float2 sanitize_mv(float2 raw) {
 float2 half_warp(float2 mv) {
     float mag = length(mv);
     if (mag < 1e-6) return float2(0.0, 0.0);
-    float capped = mag / (1.0 + mag / 0.075);
+    float capped = mag / (1.0 + mag / 0.028);
     return mv * (0.5 * capped / mag);
 }
 
@@ -230,7 +230,7 @@ float4 ps_motion(V v) : SV_Target {
     float3 cw = currTex.SampleLevel(lin, uvCurr, 0).rgb;
 
     float errW = max_diff(pw, cw);
-    float conf = smoothstep(0.34, 0.06, errW);
+    float conf = smoothstep(0.20, 0.04, errW);
     float2 inBounds = step(float2(0.001, 0.001), v.uv + vh) * step(v.uv + vh, float2(0.999, 0.999))
                     * step(float2(0.001, 0.001), v.uv - vh) * step(v.uv - vh, float2(0.999, 0.999));
     conf *= inBounds.x * inBounds.y;
