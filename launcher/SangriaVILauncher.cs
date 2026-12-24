@@ -1955,7 +1955,7 @@ namespace SangriaVI
                 check("Env: Console Series X + 1080p", cliArgs.Contains("--console series-x") && envA["SANGRIAVI_OUTPUT"] == "1920x1080" && !envA.ContainsKey("SANGRIAVI_OUTPUT_S"), cliArgs);
                 check("Env: Scale 0.6667 + DLSS + Shader Full", envA["SANGRIAVI_RENDER_SCALE"] == "0.6667" && envA["SANGRIAVI_UPSCALE"] == "dlss" && envA["SANGRIAVI_SHADER_OPT"] == "511" && !envA.ContainsKey("SANGRIAVI_SKIP_SHADER_NAMES"), "Full/DLSS OK");
                 check("Env: Textures/Buffers/RT/Bary/Pacing/HUD", envA["SANGRIAVI_TEXTURE_BUDGET_MB"] == "2048" && envA["SANGRIAVI_CARD_BUFFERS_MB"] == "512" && envA["SANGRIAVI_RT_RESOLVE"] == "1" && envA["SANGRIAVI_NO_BARYCENTRICS"] == "0" && envA["SANGRIAVI_FRAME_PACING"] == "0" && envA["SANGRIAVI_PANEL"] == "0" && envA["SANGRIAVI_MENU"] == "0" && envA["MIMALLOC_ALLOW_LARGE_OS_PAGES"] == "0", "All toggles OFF verified");
-                check("Env: SoftFG OFF + ShadowRate 1 + AmbientRate 1 + FastMath 0", envA["SANGRIAVI_SOFT_FG"] == "0" && envA["SANGRIAVI_SHADOW_RATE"] == "1" && envA["SANGRIAVI_AMBIENT_RATE"] == "1" && envA["SANGRIAVI_FAST_MATH"] == "0" && envA["SANGRIAVI_WORKING_SET"] == "1" && envA["SANGRIAVI_DRIVER_BACKGROUND"] == "1", "SOFT_FG=0 SHADOW_RATE=1 AMBIENT_RATE=1 FAST_MATH=0");
+                check("Env: SoftFG OFF + ShadowRate 1 + AmbientRate 1 + FastMath unset", envA["SANGRIAVI_SOFT_FG"] == "0" && envA["SANGRIAVI_SHADOW_RATE"] == "1" && envA["SANGRIAVI_AMBIENT_RATE"] == "1" && !envA.ContainsKey("SANGRIAVI_FAST_MATH") && envA["SANGRIAVI_WORKING_SET"] == "1" && envA["SANGRIAVI_DRIVER_BACKGROUND"] == "1", "SOFT_FG=0 SHADOW_RATE=1 AMBIENT_RATE=1 FAST_MATH unset");
 
                 // Flip everything back to Ultra 2 GB and verify opposite env values!
                 ApplyPreset(0);
@@ -1965,7 +1965,11 @@ namespace SangriaVI
                 var envB = BuildLaunchEnv(out cliArgs);
                 check("Env: Ultra 2GB Series S + 720p + 0.3333 + Stretch", cliArgs.Contains("--console series-s") && envB["SANGRIAVI_OUTPUT_S"] == "1280x720" && envB["SANGRIAVI_RENDER_SCALE"] == "0.3333" && envB["SANGRIAVI_UPSCALE"] == "stretch", "Ultra 2GB CLI/Env OK");
                 check("Env: Fast Shaders + Ambient + ModMenu + ViceBeach", envB.ContainsKey("SANGRIAVI_SKIP_SHADER_NAMES") && envB["SANGRIAVI_AMBIENT"] == "1.6" && envB["SANGRIAVI_AMBIENT_FLOOR"] == "2.1" && envB["SANGRIAVI_GAME_ACTIONS"] == "1" && envB["SANGRIAVI_VICE_CITY"] == "1080.0,-1500.0,6.0" && envB["SANGRIAVI_PIPELINE_WAIT_MS"] == "2000" && envB["SANGRIAVI_SHARPEN"] == "0.85", "FastShaders/ModMenu/ViceBeach OK");
-                check("Env: SoftFG 1 + ShadowRate 2 + AmbientRate 2 + FastMath 1 + MeshBuf 2 + Prompts Auto Live", envB["SANGRIAVI_SOFT_FG"] == "1" && envB["SANGRIAVI_SHADOW_RATE"] == "2" && envB["SANGRIAVI_AMBIENT_RATE"] == "2" && envB["SANGRIAVI_FAST_MATH"] == "1" && envB["SANGRIAVI_MESH_BUFFERS"] == "2" && envB["SANGRIAVI_PROMPTS"] == "auto" && envB["SANGRIAVI_PROMPTS_LIVE"] == "1", "SOFT_FG=1 SHADOW_RATE=2 AMBIENT_RATE=2 FAST_MATH=1 MESH_BUFFERS=2 PROMPTS=auto+LIVE");
+                check("Env: SoftFG 1 + ShadowRate 2 + AmbientRate 2 + FastMath unset + MeshBuf 2 + Prompts Auto Live", envB["SANGRIAVI_SOFT_FG"] == "1" && envB["SANGRIAVI_SHADOW_RATE"] == "2" && envB["SANGRIAVI_AMBIENT_RATE"] == "2" && !envB.ContainsKey("SANGRIAVI_FAST_MATH") && envB["SANGRIAVI_MESH_BUFFERS"] == "2" && envB["SANGRIAVI_PROMPTS"] == "auto" && envB["SANGRIAVI_PROMPTS_LIVE"] == "1", "SOFT_FG=1 SHADOW_RATE=2 AMBIENT_RATE=2 FAST_MATH unset MESH_BUFFERS=2 PROMPTS=auto+LIVE");
+                _fastMath = true;
+                var envC = BuildLaunchEnv(out cliArgs);
+                check("Env: FastMath ON sets SANGRIAVI_FAST_MATH=1", envC["SANGRIAVI_FAST_MATH"] == "1", "FAST_MATH=1");
+                _fastMath = false;
                 check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath, "Ultra 2 GB v6.3.1 restored");
             }
             catch (Exception ex)
@@ -2031,7 +2035,9 @@ namespace SangriaVI
             string dumpDir = Directory.Exists(@"D:\sangriavi-shader-dump") ? @"D:\sangriavi-shader-dump" : gameDir;
             string cmd;
             if (mode == "warm")
-                cmd = string.Format("$env:SANGRIAVI_DATA_DIR='{0}\\SangriaVI\\data'; $env:SANGRIAVI_CACHE_DIR='{0}\\SangriaVI\\cache-nvidia-2'; $env:SANGRIAVI_NO_BARYCENTRICS='{1}'; $env:SANGRIAVI_FAST_MATH='{4}'; $env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{2}' warm --jobs {3}", local, _noBary ? "1" : "0", bin, _compileJobs, _fastMath ? "1" : "0");
+                // With Fast Math off, do NOT set SANGRIAVI_FAST_MATH here either, so warm fills the same
+                // unset-key cache (8711b4ea563b9830) that the game will use.
+                cmd = string.Format("$env:SANGRIAVI_DATA_DIR='{0}\\SangriaVI\\data'; $env:SANGRIAVI_CACHE_DIR='{0}\\SangriaVI\\cache-nvidia-2'; $env:SANGRIAVI_NO_BARYCENTRICS='{1}'; {4}$env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{2}' warm --jobs {3}", local, _noBary ? "1" : "0", bin, _compileJobs, _fastMath ? "$env:SANGRIAVI_FAST_MATH='1'; " : "");
             else if (mode == "dxil")
                 cmd = string.Format("$env:SANGRIAVI_NO_BARYCENTRICS='1'; $env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{0}' translate --validate --jobs {1} '{2}'", bin, _compileJobs, gameDir);
             else
@@ -2155,7 +2161,9 @@ namespace SangriaVI
             env["SANGRIAVI_SOFT_FG"] = Math.Max(0, Math.Min(2, _softFgMode)).ToString();
             env["SANGRIAVI_SHADOW_RATE"] = shRate[Math.Max(0, Math.Min(3, _shadowRateIdx))];
             env["SANGRIAVI_AMBIENT_RATE"] = shRate[Math.Max(0, Math.Min(3, _ambientRateIdx))];
-            env["SANGRIAVI_FAST_MATH"] = _fastMath ? "1" : "0";
+            // SangriaVI: with Fast Math off, leave SANGRIAVI_FAST_MATH unset so the game uses the cache key
+            // 8711b4ea563b9830 (83,560 warmed pipelines). Setting "0" would pick an empty cache key.
+            if (_fastMath) env["SANGRIAVI_FAST_MATH"] = "1";
             // SangriaVI: the pipelines the title creates are written down (known-pipelines.bin), so that
             // "Preparar Shaders" (sangriavi warm) has them to compile ahead of a run, also on a clean install.
             env["SANGRIAVI_PIPELINE_BOOK"] = "1";
