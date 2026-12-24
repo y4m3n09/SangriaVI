@@ -205,15 +205,43 @@ impl Shader {
         ps: Option<&Shader>,
     ) -> Option<(Arc<Shader>, Arc<Shader>, sangriavi_shader::emit::MeshOut)> {
         let layout = self.translated()?.host.mesh_out.clone()?;
-        let cs = Arc::new(Shader {
-            stage: "compute",
-            hash: self.hash.clone(),
-            container: self.container.clone(),
-            ambient: None,
-            translated: OnceLock::new(),
-            mask: None,
-            masked_twins: Mutex::new(Vec::new()),
-        });
+        // SangriaVI: the compute view of a mesh program and its pass-through
+        // vertex shader depend only on the mesh program and the pixel shader,
+        // so they are kept and used again. Before, every pipeline request
+        // made them anew, and the compute view's translation (the mesh
+        // program translated again as compute) was made every time: 967
+        // translations more in one 12-minute session on a host without mesh
+        // shaders (GTX 750 Ti).
+        static COMPUTE: Mutex<Option<HashMap<String, Arc<Shader>>>> = Mutex::new(None);
+        let cs = COMPUTE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(HashMap::new)
+            .entry(self.hash.clone())
+            .or_insert_with(|| {
+                Arc::new(Shader {
+                    stage: "compute",
+                    hash: self.hash.clone(),
+                    container: self.container.clone(),
+                    ambient: None,
+                    translated: OnceLock::new(),
+                    mask: None,
+                    masked_twins: Mutex::new(Vec::new()),
+                })
+            })
+            .clone();
+        type PassKey = (String, Option<(String, Option<sangriavi_shader::emit::PixelMask>)>);
+        static PASS_THROUGH: Mutex<Option<HashMap<PassKey, Arc<Shader>>>> = Mutex::new(None);
+        let ps_key = ps.map(|p| (p.hash.clone(), p.mask));
+        let pass_key: PassKey = (self.hash.clone(), ps_key.clone());
+        if let Some(vs) = PASS_THROUGH
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(HashMap::new)
+            .get(&pass_key)
+        {
+            return Some((cs, vs.clone(), layout));
+        }
         let ps_dxil = ps.and_then(Shader::translated).map(|t| t.host.dxil.as_slice());
         let dxil = match sangriavi_shader::emit::mesh_vs(&layout, ps_dxil) {
             Ok(dxil) => dxil,
@@ -257,6 +285,11 @@ impl Shader {
             mask: None,
             masked_twins: Mutex::new(Vec::new()),
         });
+        PASS_THROUGH
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get_or_insert_with(HashMap::new)
+            .insert(pass_key, vs.clone());
         Some((cs, vs, layout))
     }
 
