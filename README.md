@@ -1,6 +1,14 @@
-# SangriaVI v6.4.1
+# SangriaVI v6.4.2
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.4.2 (launcher: reuse the warmed shader cache with Fast Math off)
+
+- **Launcher no longer sets `SANGRIAVI_FAST_MATH=0` when Fast Math is off** (`launcher\SangriaVILauncher.cs`). With the variable unset, the game uses the cache key `8711b4ea563b9830` (83,560 warmed pipelines) instead of an empty `=0` cache.
+- **"Preparar Shaders" (warm) does the same**: it only sets `SANGRIAVI_FAST_MATH=1` when Fast Math is on, so it fills the same cache the game will read.
+- **`--full-test` fixed**: `PASS=37 FAIL=0` (the old test expected `SANGRIAVI_FAST_MATH=0`; now it checks the variable is unset, plus a new test for `SANGRIAVI_FAST_MATH=1` when Fast Math is on).
 
 ---
 
@@ -12,7 +20,7 @@
 
 ---
 
-## Highlights (`v6.3`)
+## Highlights (`v6.4.2`)
 
 - **GPU ALU Fast Math (`SANGRIAVI_FAST_MATH=1`)**: emits native `fmul` in `legacy_mul` (-10% to -24% GPU ALU instructions on weak & modern GPUs, isolated shader-cache fingerprint, toggleable in `Ajustes -> Motor`).
 - **Driver Thread Pinning (`driverthreads.rs`) & RAM Working-Set Protection (`working_set.rs`)**: pins `"D3D Background Thread"`s to the last core at lowest priority and sets a soft 2–8 GB working-set floor (`SetProcessWorkingSetSizeEx`) to prevent Windows paging stutters.
@@ -44,7 +52,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.4.1-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.4.2-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.
