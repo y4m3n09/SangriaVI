@@ -1,6 +1,14 @@
-# SangriaVI v6.3
+# SangriaVI v6.4.1
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.4.1 hotfix ("Preparar Shaders" on a clean install)
+
+- **`sangriavi warm` no longer dies with `os error 3` on a fresh install**: the cache `pipelines` folder did not exist yet and the tool failed before compiling anything (`apps/sangriavi/src/warm.rs` now creates it). With no pipelines known yet it prints a hint instead of failing.
+- **The launcher now sets `SANGRIAVI_PIPELINE_BOOK=1`** when it starts the game, so the title's pipelines are written down (`known-pipelines.bin`). Play once, then **Preparar Shaders** has a list to compile ahead of a run.
+- **Cached mesh fallback pipelines** (`pipeline.rs`): compute and pass-through host pipelines are kept instead of rebuilt.
 
 ---
 
@@ -36,7 +44,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.3-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.4.1-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.

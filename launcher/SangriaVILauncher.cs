@@ -2156,6 +2156,9 @@ namespace SangriaVI
             env["SANGRIAVI_SHADOW_RATE"] = shRate[Math.Max(0, Math.Min(3, _shadowRateIdx))];
             env["SANGRIAVI_AMBIENT_RATE"] = shRate[Math.Max(0, Math.Min(3, _ambientRateIdx))];
             env["SANGRIAVI_FAST_MATH"] = _fastMath ? "1" : "0";
+            // SangriaVI: the pipelines the title creates are written down (known-pipelines.bin), so that
+            // "Preparar Shaders" (sangriavi warm) has them to compile ahead of a run, also on a clean install.
+            env["SANGRIAVI_PIPELINE_BOOK"] = "1";
             env["SANGRIAVI_WORKING_SET"] = "1";
             env["SANGRIAVI_DRIVER_BACKGROUND"] = "1";
             env["SANGRIAVI_WINDOWS_BAR_MB"] = "0";
