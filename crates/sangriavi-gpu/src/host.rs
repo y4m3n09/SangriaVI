@@ -560,7 +560,17 @@ fn sweep() {
             .unwrap_or(2500)
             .clamp(500, 10_000)
     });
-    let interval = if crate::residency::pressured() { 1000 } else { base_ms };
+    // Under memory pressure the sweep runs sooner (`SANGRIAVI_SWEEP_PRESSURE_MS`,
+    // 1000 if not given; `SANGRIAVI_SWEEP_MS` stays the interval without pressure).
+    static PRESSURE_MS: OnceLock<u64> = OnceLock::new();
+    let pressure_ms = *PRESSURE_MS.get_or_init(|| {
+        std::env::var("SANGRIAVI_SWEEP_PRESSURE_MS")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .unwrap_or(1000)
+            .clamp(500, 10_000)
+    });
+    let interval = if crate::residency::pressured() { pressure_ms } else { base_ms };
     static LAST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let now = now_ms();
     let last = LAST.load(Ordering::Relaxed);
@@ -9675,7 +9685,7 @@ impl HostList {
             // A texture cut from a block may lie where another did: what the
             // card holds of that one is done with before the first upload
             // into this one.
-            if crate::pool::on() && upload.first {
+            if crate::pool::on() && upload.first && crate::pool::in_block(&upload.copy.texture) {
                 aliasing.push(D3D12_RESOURCE_BARRIER {
                     Type: D3D12_RESOURCE_BARRIER_TYPE_ALIASING,
                     Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE,

@@ -25,8 +25,10 @@ use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use windows::Win32::Graphics::Direct3D12::*;
 use windows::core::{GUID, HRESULT, IUnknown, Interface};
 
-/// Bytes of a block; configurable via `SANGRIAVI_TEXTURE_BLOCK_MB` (8..=64 MiB; default 64 MiB).
-/// Smaller 16 MiB blocks on 2-4 GB GPUs slash texture-heap slack from ~300 MiB down to ~20 MiB.
+/// Bytes of a block; configurable via `SANGRIAVI_TEXTURE_BLOCK_MB` (4..=64 MiB; default 64 MiB).
+/// Smaller blocks (16, 8 or 4 MiB) on 2-4 GB GPUs slash the unused room of the
+/// texture and small-buffer heaps; a texture bigger than a block is no longer
+/// pooled and gets an allocation of its own.
 const BLOCK: u64 = 64 << 20;
 
 fn block_bytes() -> u64 {
@@ -35,7 +37,7 @@ fn block_bytes() -> u64 {
         std::env::var("SANGRIAVI_TEXTURE_BLOCK_MB")
             .ok()
             .and_then(|v| v.trim().parse::<u64>().ok())
-            .filter(|&mb| (8..=64).contains(&mb))
+            .filter(|&mb| (4..=64).contains(&mb))
             .map_or(BLOCK, |mb| mb << 20)
     })
 }
@@ -109,6 +111,24 @@ fn now() -> u64 {
 pub(crate) fn on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var_os("SANGRIAVI_TEXTURE_POOL").is_none_or(|v| v != "0"))
+}
+
+/// Whether `texture` was made in a block of the pool: it holds the object
+/// the pool gave back its piece through ([`give_back_with`]). A texture with
+/// memory of its own (one bigger than a block, or the pool off) does not, and
+/// an aliasing barrier on one is refused by D3D12.
+pub(crate) fn in_block(texture: &ID3D12Resource) -> bool {
+    let mut held: *mut std::ffi::c_void = std::ptr::null_mut();
+    let mut size = std::mem::size_of::<*mut std::ffi::c_void>() as u32;
+    // SAFETY: the key holds an interface of ours or nothing; the reference
+    // that comes back is given back at once.
+    unsafe {
+        if texture.GetPrivateData(&RECLAIM_KEY, &mut size, Some((&raw mut held).cast())).is_err() || held.is_null() {
+            return false;
+        }
+        drop(IUnknown::from_raw(held));
+        true
+    }
 }
 
 /// How many blocks of textures are made ahead, so that one has been there
@@ -817,15 +837,17 @@ pub(crate) fn begun_before(texture: &ID3D12Resource) -> Option<u64> {
     unseen_begun(&unseen, raw, finished)
 }
 
+/// Key of the object a texture in a block holds ([`in_block`], [`give_back_with`]).
+const RECLAIM_KEY: GUID = GUID::from_u128(0x6f0e2f0c_5a59_4b1e_9a3f_7f4d2c9be713);
+
 /// Makes `texture` give `piece` back when the last reference to it goes.
 fn give_back_with(texture: &ID3D12Resource, piece: Piece) {
-    const KEY: GUID = GUID::from_u128(0x6f0e2f0c_5a59_4b1e_9a3f_7f4d2c9be713);
     let made = Box::into_raw(Box::new(Reclaim { methods: &RECLAIM.0, references: AtomicU32::new(1), piece }));
     // SAFETY: a COM object of ours with one reference, which this takes and
     // drops at the end; the texture takes its own.
     unsafe {
         let object = IUnknown::from_raw(made.cast());
-        if texture.SetPrivateDataInterface(&KEY, &object).is_err() {
+        if texture.SetPrivateDataInterface(&RECLAIM_KEY, &object).is_err() {
             // Never given back: the piece stays taken, nothing is reused
             // under a texture that may be alive.
             std::mem::forget(object);

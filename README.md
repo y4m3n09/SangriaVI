@@ -1,6 +1,24 @@
-# SangriaVI v6.4.2
+# SangriaVI v6.5.0
 
-**SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, and **stutter-free Pro Audio**.
+**SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.5.0 (English UI + Native OptiSIX Draw-Call Reduction + Chunk Distance + RPF9 Bypass)
+
+- **Live Español / English Launcher UI**: switch between Spanish and English live from the sidebar (`lang=es|en` persisted in `sangriavi-launcher.ini`), full UI/settings/tooltips/console/benchmark translation.
+- **Native OptiSIX Engine Patcher (`crates/sangriavi-loader/src/optisix.rs`, MIT License — credited to [OptiJuegos/OptiSIX](https://github.com/OptiJuegos/OptiSIX))**:
+  - Applies verified draw-call & graphics reduction patches directly to the mapped `game_scarlett_master.exe` image in memory — **no `Bink2Scarlett.dll` replacement needed**, zero risk to original game files.
+  - **4 built-in presets** (`SANGRIAVI_OPTISIX=off|balanced|ultra|extreme|ini`): cuts contact/local/grass shadows, mirrors, trails, motion blur, post-FX, water foam, LODs, and population while keeping **Bloom (auto-exposure)** and **SSR (water reflections)** intact so water never turns black and daylight never blows out.
+  - **Main Sun Shadows OFF + Soft Sun (`SANGRIAVI_NO_MAIN_SHADOWS=1` + automatic `SunReduction=1`)**: removes cascaded sun shadow maps while softening sun intensity (`2.0×`) for a massive GPU speedup with natural lighting.
+  - **Minecraft-style Chunk / View Distance (`SANGRIAVI_VIEW_DIST`)**: configurable from `1000 m` down to `50 m` (`150 m` / `200 m` sweet spot on 2 GB GPUs) in both the launcher and the `F1` menu.
+  - **Granular PC Customization** in **Settings → Graphics** and `F1`: Crowd & Traffic Density (`10%–100%`), Hide Trees (`SANGRIAVI_NO_TREES`), Hide Grass (`SANGRIAVI_NO_GRASS`), and **Native Custom `.RPF` Bypass (`SANGRIAVI_CUSTOM_RPF=1`, RPF9)** to load modded/compressed `.rpf` archives without replacing `Bink2Scarlett.dll`.
+- **Memory Sweep Optimization (`SANGRIAVI_SWEEP_PRESSURE_MS=4000`)**: cuts heap sweep frequency under memory pressure from 1000 ms to 4000 ms, saving ~20–30 ms/frame of CPU prep time.
+- **Calibrated 4-Tier GPU Profiles + Free Texture Sharpness**:
+  - Removed broken `0.25` scale (Breakpad crash) and fixed `12 GB+` native `1.0` scale mapping.
+  - Fixed blurry `settings.xml` overrides (`manualMipBias=0.0`, `AF=4x`, `decorationResolutionShift=1`, `SHARPEN=0.95`, `LOD 25%`) for crisp textures/signs at 0 ms GPU cost.
+  - Verified on **GTX 750 Ti 2 GB + i7-6700K**: GPU avg **180.9 ms → 69.9 ms** (**2.6× faster**), draws **5,178–9,000 → 1,460–2,311/frame**, VRAM pressure **4.14 GB → 2.45 GB**, steady **9–11 FPS (`FG 2X UNI`, flat `1% min 5 fps`, `Drops 0`, `0` errors)** in open-world streets.
+  - Launcher `--full-test`: **`PASS=42 FAIL=0`**.
 
 ---
 
@@ -20,7 +38,7 @@
 
 ---
 
-## Highlights (`v6.4.2`)
+## Highlights (`v6.5.0`)
 
 - **GPU ALU Fast Math (`SANGRIAVI_FAST_MATH=1`)**: emits native `fmul` in `legacy_mul` (-10% to -24% GPU ALU instructions on weak & modern GPUs, isolated shader-cache fingerprint, toggleable in `Ajustes -> Motor`).
 - **Driver Thread Pinning (`driverthreads.rs`) & RAM Working-Set Protection (`working_set.rs`)**: pins `"D3D Background Thread"`s to the last core at lowest priority and sets a soft 2–8 GB working-set floor (`SetProcessWorkingSetSizeEx`) to prevent Windows paging stutters.
@@ -52,7 +70,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.4.2-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.5.0-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.
@@ -73,4 +91,4 @@ C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /target:winexe /optimize
 ## License & Credits
 
 Licensed under **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE).
-Includes GPL-3.0 performance ideas inspired by the open-source GTA VI PC compatibility community (including `Kosko4578/yotikz` lock-wait & view-cache optimizations).
+Includes native GTA VI 1.0.2.1 draw-call/graphics & RPF9 patch sites adapted from [OptiJuegos/OptiSIX](https://github.com/OptiJuegos/OptiSIX) (**MIT License**, Copyright (c) 2026 OptiJuegos), and GPL-3.0 performance ideas inspired by the open-source GTA VI PC compatibility community (including `Kosko4578/yotikz` lock-wait & view-cache optimizations).

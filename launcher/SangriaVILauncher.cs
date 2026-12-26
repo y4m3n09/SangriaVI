@@ -62,14 +62,22 @@ namespace SangriaVI
         // Settings state
         private int _consoleIdx = 0;    // 0=Series S, 1=Series X
         private int _resIdx = 0;        // 0=1280x720, 1=1600x900, 2=1920x1080, 3=2560x1080, 4=3440x1440
-        private int _scaleIdx = 0;      // 0=0.3333, 1=0.5, 2=0.6, 3=0.6667, 4=1.0
+        private int _scaleIdx = 1;      // 0=0.3333, 1=0.5, 2=0.6, 3=0.6667, 4=1.0
         private int _upscalerIdx = 0;   // 0=stretch, 1=dlss
         private int _shaderQIdx = 0;    // 0=Fast, 1=Balanced, 2=Full
         private int _promptsIdx = 0;    // 0=auto, 1=keyboard, 2=xbox, 3=playstation
         private int _shadowRateIdx = 1; // 0=1 (Cada frame), 1=2 (1/2 tasa), 2=3 (1/3 tasa), 3=4 (1/4 tasa)
         private int _ambientRateIdx = 1;// 0=1 (Cada frame), 1=2 (1/2 tasa), 2=3 (1/3 tasa), 3=4 (1/4 tasa)
+        private int _optisixIdx = 1;    // 0=off, 1=balanced, 2=ultra, 3=extreme, 4=ini (SANGRIAVI_OPTISIX)
+        private int _viewDistIdx = 0;   // 0=Auto(preset), 1=1000m, 2=750m, 3=500m, 4=300m, 5=200m, 6=150m, 7=100m, 8=50m (SANGRIAVI_VIEW_DIST)
+        private int _popDensityIdx = 0; // 0=Auto, 1=100, 2=75, 3=50, 4=25, 5=10 (SANGRIAVI_POP_DENSITY)
+        private bool _noMainShadows = false;
+        private bool _noTrees = false;
+        private bool _noGrass = false;
+        private bool _customRpf = false;
         private int _softFgMode = 1;    // 0=OFF, 1=2X Motion-Compensated, 2=2X Fast Blend (SANGRIAVI_SOFT_FG)
         private int _texMB = 2048;
+        private int _texBlockIdx = 0;   // 0=Auto 64 MB, 1=32, 2=16, 3=8, 4=4 (SANGRIAVI_TEXTURE_BLOCK_MB)
         private int _bufMB = 0;
         private double _amb = 1.6;
         private double _sharpen = 0.85;
@@ -89,6 +97,7 @@ namespace SangriaVI
         private bool _showMenu = true;
         private bool _minimizeOnPlay = true;
         private int _compileJobs = 6;
+        private string _lang = "es"; // "es" = Español, "en" = English
 
         // UI references
         private Border _outerFrame;
@@ -124,10 +133,13 @@ namespace SangriaVI
         private int _activePreset = 0;
         private readonly List<Button> _presetBtns = new List<Button>();
         private readonly List<Button> _conFilterBtns = new List<Button>();
+        private Button _btnLangEs, _btnLangEn;
+        private readonly Dictionary<string, string> _esEn = BuildEsEn();
         private Button _btnSeriesS, _btnSeriesX, _btnStretch, _btnDlss, _btnWinBorderless, _btnWinWindowed;
         private Button _btnSoftFgOff, _btnSoftFgMotion, _btnSoftFgFast;
         private Button _btnFsrFgOff, _btnFsrFgOn, _btnDlssFgOff, _btnDlssFgOn;
-        private ComboBox _cmbRes, _cmbScale, _cmbShaderQ, _cmbJobs, _cmbPrompts, _cmbShadowRate, _cmbAmbientRate;
+        private ComboBox _cmbRes, _cmbScale, _cmbShaderQ, _cmbJobs, _cmbPrompts, _cmbShadowRate, _cmbAmbientRate, _cmbTexBlock, _cmbOptisix, _cmbViewDist, _cmbPopDensity;
+        private CheckBox _chkNoMainShadows, _chkNoTrees, _chkNoGrass, _chkCustomRpf;
         private Slider _sldTex, _sldBuf, _sldAmb, _sldSharpen;
         private TextBlock _lblTex, _lblBuf, _lblAmb, _lblSharpen;
         private CheckBox _chkSoftFgQuick;
@@ -224,7 +236,7 @@ namespace SangriaVI
                         RefreshHardwareLabels();
                         PopulatePcSetup(cacheMB);
                         PopulateRuntimes();
-                        SetStatus(string.Format("Listo · {0} · {1:0.0} GB · Driver {2}", GpuName, GpuVramMB / 1024.0, GpuDriver));
+                        SetStatus(string.Format(T("Listo · {0} · {1:0.0} GB · Driver {2}"), GpuName, GpuVramMB / 1024.0, GpuDriver));
                     }));
                     Dispatcher.BeginInvoke(new Action(() => { RefreshConsole("all"); RefreshBenchmark(); }), System.Windows.Threading.DispatcherPriority.Background);
                 });
@@ -779,9 +791,9 @@ namespace SangriaVI
         private void RefreshHardwareLabels()
         {
             if (_txtPresetHeader != null)
-                _txtPresetHeader.Text = "Perfiles rápidos para tu " + GpuName;
+                _txtPresetHeader.Text = string.Format(T("Perfiles rápidos para tu {0}"), GpuName);
             if (_txtHwStrip != null)
-                _txtHwStrip.Text = string.Format("\u25CF {0} · {1:0.0} GiB   |   CPU: {2} ({3}C/{4}T)   |   RAM: {5:0.0} GB   |   F1 = Ajustes   |   F3 = HUD   |   F4 = Mod Menu",
+                _txtHwStrip.Text = string.Format(T("\u25CF {0} · {1:0.0} GiB   |   CPU: {2} ({3}C/{4}T)   |   RAM: {5:0.0} GB   |   F1 = Ajustes   |   F3 = HUD   |   F4 = Mod Menu"),
                     GpuName, GpuVramMB / 1024.0, CpuName, CpuCores, CpuThreads, RamGB);
         }
 
@@ -789,35 +801,43 @@ namespace SangriaVI
         {
             if (GpuVramMB <= 2560)
             {
+                // 2 GB VRAM (GTX 750 Ti / 1050 / MX): 0.3333 + crisp AF 4x/MipBias 0/Sharpen 0.95 + OptiSIX Ultra (LOD 25%, 150m, NoMainShadows+SoftSun)
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
                 _texMB = RamGB >= 16.0 ? 2048 : 512;
-                _bufMB = 0; _amb = 1.6; _sharpen = 0.85;
+                _bufMB = 0; _amb = 1.4; _sharpen = 0.95;
                 _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _framePacing = true; _tearing = true;
                 _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1;
+                _optisixIdx = 2; _viewDistIdx = 6; _popDensityIdx = 4; _noMainShadows = true; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false; _modMenu = true;
             }
             else if (GpuVramMB <= 4608)
             {
-                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 1; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 0;
-                _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 384; _amb = 1.4;
+                // 4 GB VRAM (GTX 1650 / 1050 Ti / Quadro M2200 / RX 560): 720p 0.6667 + OptiSIX Balanced
+                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 3; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 0;
+                _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 384; _amb = 1.4; _sharpen = 0.85;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true;
-                _softFgMode = IsRTX ? 0 : 1; _shadowRateIdx = 1; _ambientRateIdx = 1;
+                _softFgMode = IsRTX ? 0 : 1; _shadowRateIdx = 0; _ambientRateIdx = 0;
+                _optisixIdx = 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false;
             }
             else if (GpuVramMB <= 8704)
             {
-                _consoleIdx = 0; _resIdx = 2; _scaleIdx = 1; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 1;
-                _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 512; _amb = 1.2;
+                // 6-8 GB VRAM (RTX 2060 / 3050 / 4050 / 4060 / GTX 1060 / RX 6600): 900p-1080p + OptiSIX Balanced
+                _consoleIdx = 0; _resIdx = 1; _scaleIdx = 3; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 1;
+                _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 512; _amb = 1.2; _sharpen = 0.80;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true;
                 _softFgMode = 0; _shadowRateIdx = 0; _ambientRateIdx = 0;
+                _optisixIdx = 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false;
             }
             else
             {
-                _consoleIdx = GpuVramMB >= 11500 ? 1 : 0; _resIdx = 2; _scaleIdx = 3; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 2;
-                _texMB = 2560; _bufMB = 768; _amb = 1.0;
+                // 12 GB+ VRAM (RTX 3060 12G / 4070+ / RX 6800+): 1080p Native 1.0 + Stock engine
+                _consoleIdx = GpuVramMB >= 11500 ? 1 : 0; _resIdx = 2; _scaleIdx = 4; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 2;
+                _texMB = 3072; _bufMB = 768; _amb = 1.0; _sharpen = 0.70;
                 _noBary = IsLegacyGpu; _noRT = !IsRTX; _fastMath = false; _ultraPotato = false; _framePacing = true;
                 _softFgMode = 0; _shadowRateIdx = 0; _ambientRateIdx = 0;
+                _optisixIdx = 0; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false;
             }
         }
@@ -893,6 +913,19 @@ namespace SangriaVI
             DockPanel.SetDock(verCard, Dock.Bottom);
             sidebarDock.Children.Add(verCard);
 
+            // Language selector (Español / English)
+            var langPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+            _btnLangEs = MakeSegmentButton("Español", 94);
+            _btnLangEn = MakeSegmentButton("English", 94);
+            _btnLangEs.Margin = new Thickness(0);
+            _btnLangEn.Margin = new Thickness(3, 0, 0, 0);
+            _btnLangEs.Click += (s, e) => SetLanguage(0);
+            _btnLangEn.Click += (s, e) => SetLanguage(1);
+            langPanel.Children.Add(_btnLangEs);
+            langPanel.Children.Add(_btnLangEn);
+            DockPanel.SetDock(langPanel, Dock.Bottom);
+            sidebarDock.Children.Add(langPanel);
+
             // Nav items
             var navStack = new StackPanel();
             int issues = (TdrDelay > 0 && TdrDelay < 15 ? 1 : 0) + (File.Exists(_gameExe) ? 0 : 1);
@@ -936,7 +969,7 @@ namespace SangriaVI
             var leftStat = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             _dotStatusBottom = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Green, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center };
             leftStat.Children.Add(_dotStatusBottom);
-            _txtStatusBottom = new TextBlock { Text = string.Format("Listo · {0} · {1:0.0} GB · Driver {2}", GpuName, GpuVramMB / 1024.0, GpuDriver), FontSize = 12, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center };
+            _txtStatusBottom = new TextBlock { Text = string.Format(T("Listo · {0} · {1:0.0} GB · Driver {2}"), GpuName, GpuVramMB / 1024.0, GpuDriver), FontSize = 12, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center };
             leftStat.Children.Add(_txtStatusBottom);
             bottomGrid.Children.Add(leftStat);
 
@@ -955,6 +988,8 @@ namespace SangriaVI
             bottomBorder.Child = bottomGrid;
             Grid.SetRow(bottomBorder, 2);
             rootGrid.Children.Add(bottomBorder);
+
+            if (_lang == "en") TranslateUiTree(rootGrid);
 
             _outerFrame.Child = rootGrid;
             Content = _outerFrame;
@@ -1001,6 +1036,316 @@ namespace SangriaVI
                     _navAccents[i].Visibility = i == idx ? Visibility.Visible : Visibility.Collapsed;
             }
             if (idx == 4) RefreshConsole("all");
+        }
+
+        private void SetLanguage(int idx)
+        {
+            string nl = idx == 1 ? "en" : "es";
+            if (_lang == nl) return;
+            _lang = nl;
+            SaveConfig();
+            RebuildUi();
+        }
+
+        private void RebuildUi()
+        {
+            int nav = _activeNav;
+            _navBtns.Clear(); _navAccents.Clear(); _pages.Clear(); _presetBtns.Clear(); _conFilterBtns.Clear();
+            BuildUI();
+            SyncControlsFromState();
+            UpdateVramMeter();
+            RefreshHardwareLabels();
+            SwitchNav(nav >= 0 && nav < _pages.Count ? nav : 0);
+            RefreshConsole("all");
+            RefreshBenchmark();
+            SetStatus(string.Format(T("Listo · {0} · {1:0.0} GB · Driver {2}"), GpuName, GpuVramMB / 1024.0, GpuDriver));
+        }
+
+        private string T(string es)
+        {
+            if (es == null || _lang != "en") return es;
+            string en;
+            if (_esEn.TryGetValue(es, out en)) return en;
+            return es;
+        }
+
+        private void TranslateUiTree(DependencyObject root)
+        {
+            bool prev = _syncing;
+            _syncing = true;
+            try { TranslateUiCore(root); }
+            finally { _syncing = prev; }
+        }
+
+        private void TranslateUiCore(DependencyObject node)
+        {
+            if (node == null) return;
+            var tb = node as TextBlock;
+            if (tb != null && !string.IsNullOrEmpty(tb.Text)) tb.Text = T(tb.Text);
+            var cc = node as ContentControl;
+            if (cc != null)
+            {
+                string s = cc.Content as string;
+                if (s != null) cc.Content = T(s);
+            }
+            var fe = node as FrameworkElement;
+            if (fe != null)
+            {
+                string tip = fe.ToolTip as string;
+                if (tip != null) fe.ToolTip = T(tip);
+            }
+            var ic = node as ItemsControl;
+            if (ic != null)
+            {
+                for (int i = 0; i < ic.Items.Count; i++)
+                {
+                    string it = ic.Items[i] as string;
+                    if (it != null) ic.Items[i] = T(it);
+                }
+            }
+            foreach (object ch in LogicalTreeHelper.GetChildren(node))
+            {
+                var dep = ch as DependencyObject;
+                if (dep != null) TranslateUiCore(dep);
+            }
+        }
+
+        private static Dictionary<string, string> BuildEsEn()
+        {
+            var d = new Dictionary<string, string>(StringComparer.Ordinal);
+            // Static UI (translated by walking the visual tree)
+            d["▶   Jugar"] = "▶   Play";
+            d["⚙   Ajustes"] = "⚙   Settings";
+            d["⚡   Compilador"] = "⚡   Compiler";
+            d[">_   Consola"] = ">_   Console";
+            d["❄  Preparar Shaders"] = "❄  Prepare Shaders";
+            d["Minimizar"] = "Minimize";
+            d["Maximizar / Restaurar"] = "Maximize / Restore";
+            d["Cerrar"] = "Close";
+            d["Configurar "] = "Set up ";
+            d["Dos pasos: apunta a GTA VI y elige tu perfil. Todo lo demás se ajusta automáticamente para tu GPU."] = "Two steps: point to GTA VI and pick your profile. Everything else is tuned automatically for your GPU.";
+            d["Ejecutable de GTA VI (game_scarlett_master.exe)"] = "GTA VI executable (game_scarlett_master.exe)";
+            d["Elegir archivo"] = "Choose file";
+            d["Motor SangriaVI v6.3 (FAST_MATH + HUD-less MV FG 2x + Pro Audio)"] = "SangriaVI Engine v6.3 (FAST_MATH + HUD-less MV FG 2x + Pro Audio)";
+            d["Abrir carpeta"] = "Open folder";
+            d["Interpolación 2x real con RAGE Motion Vectors sin HUD (SANGRIAVI_SOFT_FG=1). Funciona en GTX 750 Ti / Maxwell / Pascal sin RTX."] = "True 2x interpolation with HUD-less RAGE Motion Vectors (SANGRIAVI_SOFT_FG=1). Works on GTX 750 Ti / Maxwell / Pascal without RTX.";
+            d["Ultra 2 GB (Completo)"] = "Ultra 2 GB (Full)";
+            d["FPS máximos (2 GB)"] = "Max FPS (2 GB)";
+            d["Rendimiento (4-8 GB)"] = "Performance (4-8 GB)";
+            d["Equilibrado (12 GB+)"] = "Balanced (12 GB+)";
+            d["Comprueba tu PC en busca de causas habituales de cierres o bajos FPS y aplica las correcciones en un clic."] = "Check your PC for common causes of crashes or low FPS and apply the fixes in one click.";
+            d["Diagnóstico automático de hardware"] = "Automatic hardware diagnosis";
+            d["GPU, Driver, VRAM, TdrDelay, caché DXIL y afinidad CPU verificados en tiempo real."] = "GPU, driver, VRAM, TdrDelay, DXIL cache and CPU affinity checked in real time.";
+            d["↻ Recomprobar"] = "↻ Recheck";
+            d["✓ Aplicar recomendados"] = "✓ Apply recommended";
+            d["Ajustes"] = "Settings";
+            d["Sincronizado con sangriavi-launcher.ini y el menú F1 in-game. Los cambios se guardan automáticamente."] = "Synced with sangriavi-launcher.ini and the in-game F1 menu. Changes are saved automatically.";
+            d["Autoguardado activo"] = "Autosave on";
+            d["↺ Restablecer"] = "↺ Reset";
+            d["Gráficos"] = "Graphics";
+            d["Perfil de consola"] = "Console profile";
+            d["Series S consume mucha menos VRAM y es obligatorio en GPUs de 2-8 GB."] = "Series S uses much less VRAM and is required on 2-8 GB GPUs.";
+            d["Sin bordes"] = "Borderless";
+            d["Ventana"] = "Windowed";
+            d["Modo de ventana"] = "Window mode";
+            d["Sin bordes rellena el monitor con Direct Flip. Alt+Enter alterna en cualquier momento."] = "Borderless fills the monitor with Direct Flip. Alt+Enter toggles it at any time.";
+            d["Resolución de salida"] = "Output resolution";
+            d["1280x720 es el mínimo estable sin cierres en GTA VI."] = "1280x720 is the stable minimum without crashes in GTA VI.";
+            d["Balanced (Estándar)"] = "Balanced (Standard)";
+            d["Calidad de Shaders"] = "Shader Quality";
+            d["Fast recorta shaders volumétricos/viento pesados sin tocar caras, pelo ni agua."] = "Fast trims heavy volumetric/wind shaders without touching faces, hair or water.";
+            d["1x — Cada frame (Nativo)"] = "1x — Every frame (Native)";
+            d["2x — 1/2 tasa (Rec. 2 GB)"] = "2x — 1/2 rate (Rec. 2 GB)";
+            d["3x — 1/3 tasa (Más FPS)"] = "3x — 1/3 rate (More FPS)";
+            d["4x — 1/4 tasa (Máximo ahorro)"] = "4x — 1/4 rate (Max savings)";
+            d["Tasa de actualización de sombras (SANGRIAVI_SHADOW_RATE)"] = "Shadow update rate (SANGRIAVI_SHADOW_RATE)";
+            d["Retiene el mapa de sombras en frames saltados (~30% menos draws de sombra, sin parpadeo)."] = "Holds the shadow map on skipped frames (~30% fewer shadow draws, no flicker).";
+            d["Tasa de GI Ambiental (SANGRIAVI_AMBIENT_RATE)"] = "Ambient GI rate (SANGRIAVI_AMBIENT_RATE)";
+            d["Acelera el pase gather de iluminación ambiental manteniendo raise + floor cada frame (sin caras negras)."] = "Speeds up the ambient lighting gather pass while keeping raise + floor every frame (no black faces).";
+            d["OFF (Motor original)"] = "OFF (Stock engine)";
+            d["Equilibrado (Calidad + Menos Draw Calls)"] = "Balanced (Quality + Fewer Draw Calls)";
+            d["Ultra 2 GB (Máximos FPS · Visual limpio)"] = "Ultra 2 GB (Max FPS · Clean visuals)";
+            d["Extremo 2 GB (Sin sombras+Sol suave · Sin árboles/pasto · 100 m)"] = "Extreme 2 GB (No shadows+Soft sun · No trees/grass · 100 m)";
+            d["100% (Original)"] = "100% (Original)";
+            d["25% (Rec. 2 GB)"] = "25% (Rec. 2 GB)";
+            d["10% (Máx FPS)"] = "10% (Max FPS)";
+            d["Densidad de Población y Tráfico (SANGRIAVI_POP_DENSITY)"] = "Crowd & Traffic Density (SANGRIAVI_POP_DENSITY)";
+            d["Reduce peatones y coches en calle/aparcados para aliviar CPU y draw calls según tu PC."] = "Reduces pedestrians and road/parked cars to relieve CPU and draw calls for your PC.";
+            d["Quitar sombras principales del sol + Sol suave (SANGRIAVI_NO_MAIN_SHADOWS)"] = "Disable main sun shadows + Soft sun (SANGRIAVI_NO_MAIN_SHADOWS)";
+            d["Elimina las cascadas de sombra del sol (~40-50% menos GPU) y baja la intensidad solar para evitar brillo quemado."] = "Removes sun shadow cascades (~40-50% less GPU) and softens sun intensity to prevent blown-out brightness.";
+            d["Ocultar árboles (SANGRIAVI_NO_TREES)"] = "Hide trees (SANGRIAVI_NO_TREES)";
+            d["Salta el pase de árboles (las colisiones siguen). Gran salto de FPS en GPUs de 2 GB."] = "Skips the tree render pass (collisions remain). Big FPS boost on 2 GB GPUs.";
+            d["Ocultar pasto / hierba (SANGRIAVI_NO_GRASS)"] = "Hide grass / foliage (SANGRIAVI_NO_GRASS)";
+            d["Salta el pase de pasto del g-buffer para rascar FPS extra en gráficas antiguas."] = "Skips the grass g-buffer pass for extra FPS on older GPUs.";
+            d["Soporte de archivos .RPF modificados (Bypass RPF9)"] = "Custom / Modded .RPF Support (RPF9 Bypass)";
+            d["Permite cargar .rpf modificados o comprimidos (audio/mods) nativamente sin tocar Bink2Scarlett.dll."] = "Allows loading modded or compressed .rpf archives natively without touching Bink2Scarlett.dll.";
+            d["optisix.ini (Archivo local del juego)"] = "optisix.ini (Local game folder file)";
+            d["OptiSIX Nativo — Recorte de Draw Calls (MIT)"] = "Native OptiSIX — Draw-Call Reduction (MIT)";
+            d["Parchea el motor en memoria sin tocar Bink2Scarlett.dll: reduce sombras, SSR, nubes, agua, LOD y población. En Ultra ajusta el brillo automáticamente."] = "Patches the engine in memory without touching Bink2Scarlett.dll: cuts shadows, SSR, clouds, water, LOD and population. Ultra auto-balances brightness.";
+            d["Auto (según OptiSIX)"] = "Auto (per OptiSIX preset)";
+            d["200 m (Rec. 2 GB)"] = "200 m (Rec. 2 GB)";
+            d["150 m (Más FPS)"] = "150 m (More FPS)";
+            d["100 m (Ultra FPS)"] = "100 m (Ultra FPS)";
+            d["50 m (Extremo)"] = "50 m (Extreme)";
+            d["Distancia de Chunks / Visión (SANGRIAVI_VIEW_DIST)"] = "Chunk / View Distance (SANGRIAVI_VIEW_DIST)";
+            d["Recorta la distancia de dibujado del mundo estilo chunks de Minecraft (150–200 m sube FPS en 2 GB sin romper agua ni luz)."] = "Cuts world draw distance like Minecraft chunks (150–200 m boosts FPS on 2 GB without breaking water or lighting).";
+            d["Allow Tearing (VRR / Baja latencia)"] = "Allow Tearing (VRR / Low latency)";
+            d["Usa DXGI tearing presents para menor latencia y soporte G-SYNC / FreeSync."] = "Uses DXGI tearing presents for lower latency and G-SYNC / FreeSync support.";
+            d["Presupuesto Texturas VRAM (2048 MB en 2 GB + 16 GB RAM evita caras y zonas negras)"] = "VRAM Texture Budget (2048 MB on 2 GB + 16 GB RAM avoids black faces and areas)";
+            d["Auto — 64 MB (defecto)"] = "Auto — 64 MB (default)";
+            d["Bloques de texturas (SANGRIAVI_TEXTURE_BLOCK_MB)"] = "Texture blocks (SANGRIAVI_TEXTURE_BLOCK_MB)";
+            d["MB de cada bloque del pool de texturas y buffers pequeños. Menos MB = menos VRAM desaprovechada y más bloques. Necesita reiniciar."] = "MB of each texture and small-buffer pool block. Fewer MB = less wasted VRAM and more blocks. Needs a restart.";
+            d["Buffers GPU en VRAM (0 MB recomendado en 2 GB)"] = "GPU Buffers in VRAM (0 MB recommended on 2 GB)";
+            d["Brillo ambiental interiores (1.6 natural recomendado sin RT)"] = "Interior ambient brightness (1.6 natural recommended without RT)";
+            d["Interpolación de fotogramas 2x real con RAGE Motion Vectors sin HUD en SangriaVI v6.3 (~11 MB VRAM, sin RTX ni Optical Flow). Subtítulos y HUD sin warping; F3 muestra FG 2X UNI."] = "True 2x frame interpolation with HUD-less RAGE Motion Vectors in SangriaVI v6.3 (~11 MB VRAM, no RTX or Optical Flow). Subtitles and HUD stay unwarped; F3 shows FG 2X UNI.";
+            d["Aplicar Ultra 2 GB + FG"] = "Apply Ultra 2 GB + FG";
+            d["2x Motion usa vectores de movimiento (recomendado); 2x Fast usa mezcla temporal ultraligera."] = "2x Motion uses motion vectors (recommended); 2x Fast uses ultra-light temporal blending.";
+            d["Reescalado (Upscaler)"] = "Upscaler";
+            d["Stretch para GTX / AMD / Intel; DLSS solo para NVIDIA RTX."] = "Stretch for GTX / AMD / Intel; DLSS for NVIDIA RTX only.";
+            d["1.0 (Nativo)"] = "1.0 (Native)";
+            d["Escala interna 3D"] = "Internal 3D scale";
+            d["0.3333 en 720p ofrece el máximo rendimiento estable en 2 GB sin crashes Breakpad."] = "0.3333 at 720p gives the highest stable performance on 2 GB without Breakpad crashes.";
+            d["Duplica los FPS en GPUs de 6 GB+ (en 2 GB usa Frame Gen 2x Universal)."] = "Doubles FPS on 6 GB+ GPUs (on 2 GB use Frame Gen 2x Universal).";
+            d["Generación de fotogramas nativa de NVIDIA Streamline (solo RTX)."] = "Native NVIDIA Streamline frame generation (RTX only).";
+            d["Nitidez de reescalado (Sharpening — 0.85 recomendado)"] = "Upscaler sharpness (Sharpening — 0.85 recommended)";
+            d["Auto (Teclado / Xbox / PlayStation)"] = "Auto (Keyboard / Xbox / PlayStation)";
+            d["Teclado y ratón (PC)"] = "Keyboard and mouse (PC)";
+            d["Mando Xbox"] = "Xbox controller";
+            d["Mando PlayStation (PS4/PS5)"] = "PlayStation controller (PS4/PS5)";
+            d["Iconos de botones (Prompts)"] = "Button icons (Prompts)";
+            d["Auto detecta en vivo si usas Teclado/Ratón, mando Xbox o mando PlayStation (SANGRIAVI_PROMPTS=auto + LIVE=1)."] = "Auto detects live whether you use Keyboard/Mouse, Xbox controller or PlayStation controller (SANGRIAVI_PROMPTS=auto + LIVE=1).";
+            d["Obligatorio en GTX Maxwell / Pascal sin soporte nativo de baricéntricas."] = "Required on GTX Maxwell / Pascal without native barycentrics support.";
+            d["Desactivar Ray Tracing + Sombras RT"] = "Disable Ray Tracing + RT Shadows";
+            d["Ahorra ~600 MB VRAM y evita bloqueos en GPUs sin RT."] = "Saves ~600 MB VRAM and avoids stalls on GPUs without RT.";
+            d["Fast Math GPU (-10% a -24% instrucciones)"] = "Fast Math GPU (-10% to -24% instructions)";
+            d["Emite fmul nativo en shaders DXIL (SANGRIAVI_FAST_MATH=1) con clave de caché aislada para máxima velocidad ALU."] = "Emits native fmul in DXIL shaders (SANGRIAVI_FAST_MATH=1) with an isolated cache key for maximum ALU speed.";
+            d["Inyectar Ultra-Potato en settings.xml"] = "Inject Ultra-Potato into settings.xml";
+            d["Ajusta Mips -2, AF 1x, LOD 0.15, desactiva teselación de agua/volumétricos y recorta draws lejanos."] = "Sets Mips -2, AF 1x, LOD 0.15, disables water/volumetric tessellation and trims distant draws.";
+            d["Frame Pacing adaptativo + Timer alta precisión"] = "Adaptive Frame Pacing + High-precision timer";
+            d["Suaviza el ritmo de fotogramas y reduce tirones."] = "Smooths frame pacing and reduces stutter.";
+            d["Reserva 2 hilos libres para Windows con prioridad BelowNormal."] = "Keeps 2 threads free for Windows at BelowNormal priority.";
+            d["Reduce fallos de TLB en la gestión de memoria del motor."] = "Reduces TLB misses in the engine's memory management.";
+            d["HUD de rendimiento F3"] = "Performance HUD F3";
+            d["Muestra FPS reales + interpolados, frametime GPU/CPU y VRAM."] = "Shows real + interpolated FPS, GPU/CPU frametime and VRAM.";
+            d["Menú Gráfico in-game (F1)"] = "In-game Graphics Menu (F1)";
+            d["Permite ajustar gráficos y Soft FG en vivo durante la partida."] = "Lets you tune graphics and Soft FG live during the game.";
+            d["Mod Menu completo (F4)"] = "Full Mod Menu (F4)";
+            d["6.805 nativos RAGE + teletransporte directo a Vice Beach."] = "6,805 RAGE natives + direct teleport to Vice Beach.";
+            d["Minimizar Launcher al jugar"] = "Minimize launcher on play";
+            d["Minimiza la ventana al iniciar GTA VI y la restaura al salir."] = "Minimizes the window when GTA VI starts and restores it on exit.";
+            d["Borrar overrides guardados del Menú F1"] = "Clear saved F1 Menu overrides";
+            d["Motor"] = "Engine";
+            d["Atajos"] = "Hotkeys";
+            d["Menú Gráfico in-game"] = "In-game Graphics Menu";
+            d["Abre/cierra el panel de gráficos, resolución, brillo ambiental y Frame Gen 2x en vivo."] = "Opens/closes the graphics panel, resolution, ambient brightness and Frame Gen 2x live.";
+            d["HUD de Rendimiento"] = "Performance HUD";
+            d["Muestra FPS reales e interpolados, tiempos CPU/GPU, draws/frame y uso de VRAM."] = "Shows real and interpolated FPS, CPU/GPU times, draws/frame and VRAM use.";
+            d["Acceso a los 6.805 nativos RAGE, spawn de vehículos/clima y teletransporte a Vice Beach."] = "Access to the 6,805 RAGE natives, vehicle/weather spawn and teleport to Vice Beach.";
+            d["Alternar Pantalla Completa / Ventana"] = "Toggle Fullscreen / Windowed";
+            d["Cambia al instante entre modo sin bordes y ventana flotante."] = "Switches instantly between borderless and windowed.";
+            d["Cambio en vivo de iconos (PC / Xbox / PS)"] = "Live icon switching (PC / Xbox / PS)";
+            d["Al tocar teclado/ratón o cualquier mando conectado, los iconos .gfx cambian automáticamente."] = "When you touch keyboard/mouse or any connected controller, the .gfx icons switch automatically.";
+            d["Runtimes e Iconos (.gfx)"] = "Runtimes and Icons (.gfx)";
+            d["Genera pc_prompt_glyphs.gfx, ps_prompt_glyphs.gfx y ps_live_prompt_glyphs.gfx desde tu carpeta de GTA VI."] = "Generates pc_prompt_glyphs.gfx, ps_prompt_glyphs.gfx and ps_live_prompt_glyphs.gfx from your GTA VI folder.";
+            d["Recomprobar runtimes e iconos"] = "Recheck runtimes and icons";
+            d["Carpeta"] = "Folder";
+            d["↻ Regenerar Iconos (.gfx)"] = "↻ Regenerate Icons (.gfx)";
+            d["Analizar última partida"] = "Analyze last run";
+            d["Exportar reporte .txt"] = "Export .txt report";
+            d["Compilador Turbo"] = "Turbo Compiler";
+            d["Récord verificado en GTX 750 Ti 2 GB: 25.783/25.783 (100%) DXIL y 2.498/2.498 PSOs reales en 3m 41s (10.6x más rápido)."] = "Verified record on GTX 750 Ti 2 GB: 25,783/25,783 (100%) DXIL and 2,498/2,498 real PSOs in 3m 41s (10.6x faster).";
+            d["Precompilar caché de shaders (sangriavi warm)"] = "Precompile shader cache (sangriavi warm)";
+            d["Calienta los shaders antes de jugar para eliminar tirones."] = "Warms up shaders before playing to remove stutter.";
+            d["Precompilar"] = "Precompile";
+            d["Auditar 100% DXIL de todo GTA VI (26.599 contenedores)"] = "Audit 100% DXIL of all GTA VI (26,599 containers)";
+            d["Traduce y valida cada shader del juego contra dxil.dll en paralelo."] = "Translates and validates every game shader against dxil.dll in parallel.";
+            d["Validar 100%"] = "Validate 100%";
+            d["Compilar 100% PSOs reales en tu GPU (FL 11_0 + Mesh Compute)"] = "Compile 100% real PSOs on your GPU (FL 11_0 + Mesh Compute)";
+            d["Compila VS/PS, Compute Wave32 y Mesh Compute contra tu driver D3D12."] = "Compiles VS/PS, Wave32 Compute and Mesh Compute against your D3D12 driver.";
+            d["Compilar PSOs"] = "Compile PSOs";
+            d["Limpiar caché de shaders"] = "Clear shader cache";
+            d["Borra %LOCALAPPDATA%\\SangriaVI\\cache-nvidia-2 para forzar recompilación limpia."] = "Deletes %LOCALAPPDATA%\\SangriaVI\\cache-nvidia-2 to force a clean recompile.";
+            d["Limpiar caché"] = "Clear cache";
+            d["Consola"] = "Console";
+            d["Todo"] = "All";
+            d["Errores"] = "Errors";
+            d["Copiar log"] = "Copy log";
+            d["Limpiar"] = "Clear";
+            d["Abrir carpeta logs"] = "Open logs folder";
+            // Dynamic status and info messages (used through T(...) or SetStatus)
+            d["Listo · {0} · {1:0.0} GB · Driver {2}"] = "Ready · {0} · {1:0.0} GB · Driver {2}";
+            d["Perfiles rápidos para tu {0}"] = "Quick profiles for your {0}";
+            d["\u25CF {0} · {1:0.0} GiB   |   CPU: {2} ({3}C/{4}T)   |   RAM: {5:0.0} GB   |   F1 = Ajustes   |   F3 = HUD   |   F4 = Mod Menu"] = "\u25CF {0} · {1:0.0} GiB   |   CPU: {2} ({3}C/{4}T)   |   RAM: {5:0.0} GB   |   F1 = Settings   |   F3 = HUD   |   F4 = Mod Menu";
+            d["VRAM GPU: {0:0.00} / {1:0.0} GB ({2}% \u00B7 +RAM compartida)"] = "GPU VRAM: {0:0.00} / {1:0.0} GB ({2}% \u00B7 +shared RAM)";
+            d["VRAM est.: {0:0.00} / {1:0.0} GB ({2}%)"] = "Est. VRAM: {0:0.00} / {1:0.0} GB ({2}%)";
+            d["Tarjeta gráfica"] = "Graphics card";
+            d["Driver de GPU"] = "GPU driver";
+            d["Versión {0} detectada."] = "Version {0} detected.";
+            d["Ajustes para tu VRAM"] = "VRAM settings";
+            d["Series S + Texture Detail -2 + {0} MB texturas vía RAM compartida ({1:0.0} GB RAM) para evitar zonas negras."] = "Series S + Texture Detail -2 + {0} MB textures via shared RAM ({1:0.0} GB RAM) to avoid black areas.";
+            d["Perfil adaptado automáticamente a {0:0.0} GB VRAM."] = "Profile tuned automatically to {0:0.0} GB VRAM.";
+            d["TdrDelay (protección GPU)"] = "TdrDelay (GPU protection)";
+            d["AVISO"] = "WARNING";
+            d["Configurado en {0} s (previene resets 0x887A0005)."] = "Set to {0} s (prevents 0x887A0005 resets).";
+            d["Por defecto (2 s). Recomendado: 30 s."] = "Default (2 s). Recommended: 30 s.";
+            d["Procesador y Anti-Freeze"] = "CPU and Anti-Freeze";
+            d["{0} ({1}C/{2}T) — {3} hilos para el juego, 2 libres para Windows."] = "{0} ({1}C/{2}T) — {3} threads for the game, 2 free for Windows.";
+            d["Caché de shaders (cache-nvidia-2)"] = "Shader cache (cache-nvidia-2)";
+            d["MIDIENDO"] = "MEASURING";
+            d["VACÍA"] = "EMPTY";
+            d["FALTA"] = "MISSING";
+            d["{0} MB precompilados listos para arranque sin tirones."] = "{0} MB precompiled, ready for stutter-free startup.";
+            d["Calculando tamaño en segundo plano..."] = "Calculating size in background...";
+            d["Sin caché aún. Usa Preparar Shaders o entra al juego una vez."] = "No cache yet. Use Prepare Shaders or start the game once.";
+            d["Controles (Auto Teclado / Xbox / PlayStation)"] = "Controls (Auto Keyboard / Xbox / PlayStation)";
+            d["Detección automática en vivo activada (SANGRIAVI_PROMPTS=auto + LIVE=1). Cambia al vuelo entre Teclado/Ratón, Xbox y PlayStation."] = "Live auto-detection enabled (SANGRIAVI_PROMPTS=auto + LIVE=1). Switches on the fly between Keyboard/Mouse, Xbox and PlayStation.";
+            d["Ejecutable GTA VI"] = "GTA VI executable";
+            d["Protección Anti-Freeze ({0} de {1} hilos)"] = "Anti-Freeze protection ({0} of {1} threads)";
+            d["Hilos de CPU para compilación paralela (detectados {0} hilos)"] = "CPU threads for parallel compilation ({0} threads detected)";
+            d["Iconos Prompts: {0}"] = "Prompt Icons: {0}";
+            d["Motor SangriaVI (sangriavi.exe)"] = "SangriaVI Engine (sangriavi.exe)";
+            d["Generador de iconos (prompt_glyph_movies.py)"] = "Icon generator (prompt_glyph_movies.py)";
+            d["OPCIONAL"] = "OPTIONAL";
+            d["Banco de shaders PSO (sangriavi-shader-dump)"] = "PSO shader bank (sangriavi-shader-dump)";
+            d["{0}/{1} Verificados"] = "{0}/{1} Verified";
+            d["Recomprobando hardware..."] = "Rechecking hardware...";
+            d["Hardware recomprobado."] = "Hardware rechecked.";
+            d["Ajustes recomendados aplicados para {0}."] = "Recommended settings applied for {0}.";
+            d["Ajustes restablecidos al perfil recomendado para {0}."] = "Settings reset to the recommended profile for {0}.";
+            d["Frame Gen 2x Universal activado (Motion-Compensated)."] = "Frame Gen 2x Universal enabled (Motion-Compensated).";
+            d["Frame Gen 2x Universal desactivado."] = "Frame Gen 2x Universal disabled.";
+            d["Perfil Ultra 2 GB + Soft FG 2x aplicado."] = "Ultra 2 GB + Soft FG 2x profile applied.";
+            d["Perfil Ultra 2 GB aplicado ({0} MB texturas + FAST_MATH + Real MV FG 2x + Sombras/GI 2x)."] = "Ultra 2 GB profile applied ({0} MB textures + FAST_MATH + Real MV FG 2x + Shadows/GI 2x).";
+            d["Perfil FPS máximos (2 GB) aplicado ({0} MB texturas + FAST_MATH + Real MV FG 2x + Sombras/GI 3x)."] = "Max FPS (2 GB) profile applied ({0} MB textures + FAST_MATH + Real MV FG 2x + Shadows/GI 3x).";
+            d["Perfil Rendimiento (4-8 GB) aplicado."] = "Performance (4-8 GB) profile applied.";
+            d["Perfil Equilibrado (12 GB+) aplicado."] = "Balanced (12 GB+) profile applied.";
+            d["Overrides del menú F1 borrados."] = "F1 menu overrides cleared.";
+            d["Benchmark actualizado."] = "Benchmark updated.";
+            d["Reporte exportado en {0}"] = "Report exported to {0}";
+            d["Regeneración de iconos (.gfx) ya en curso..."] = "Icon regeneration (.gfx) already running...";
+            d["ERROR: No se encuentra {0}"] = "ERROR: Not found: {0}";
+            d["ERROR: No se encuentra sangriavi.exe"] = "ERROR: sangriavi.exe not found";
+            d["ERROR: Carpeta de GTA VI no válida para regenerar iconos."] = "ERROR: GTA VI folder is not valid for icon regeneration.";
+            d["Regenerando..."] = "Regenerating...";
+            d["Regenerando iconos pc/ps/ps_live_prompt_glyphs.gfx..."] = "Regenerating icons pc/ps/ps_live_prompt_glyphs.gfx...";
+            d["Iconos .gfx regenerados correctamente (pc, ps, ps_live)."] = ".gfx icons regenerated successfully (pc, ps, ps_live).";
+            d["ERROR regenerando .gfx (exit {0}): {1}"] = "ERROR regenerating .gfx (exit {0}): {1}";
+            d["Caché de shaders limpiada."] = "Shader cache cleared.";
+            d["Log copiado al portapapeles."] = "Log copied to clipboard.";
+            d["No se pudo acceder al portapapeles."] = "Could not access the clipboard.";
+            d["Vista de consola limpiada."] = "Console view cleared.";
+            d["Runtimes e iconos .gfx recomprobados."] = "Runtimes and .gfx icons rechecked.";
+            d["Compilador Turbo ({0}) iniciado en {1} hilos."] = "Turbo Compiler ({0}) started on {1} threads.";
+            d["Aún no hay logs en {0}"] = "No logs yet in {0}";
+            d["Aún no hay logs de partida."] = "No game logs yet.";
+            d["Error leyendo log: {0}"] = "Error reading log: {0}";
+            d["Pulsa Jugar y entra al gameplay para generar datos de benchmark."] = "Press Play and enter gameplay to generate benchmark data.";
+            d["Sin muestras 3D (>=500 draws/frame)."] = "No 3D samples (>=500 draws/frame).";
+            d["SangriaVI ya está en ejecución."] = "SangriaVI is already running.";
+            d["Partida finalizada. Log guardado en {0}"] = "Game closed. Log saved to {0}";
+            d["En ejecución · SangriaVI v6.3..."] = "Running · SangriaVI v6.3...";
+            d["ERROR al iniciar: {0}"] = "ERROR starting: {0}";
+            return d;
         }
 
         private UIElement BuildPlayPage()
@@ -1087,7 +1432,7 @@ namespace SangriaVI
             var c3 = MakeCard();
             var s3 = new StackPanel();
             var vr = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-            _txtPresetHeader = new TextBlock { Text = "Perfiles rápidos para tu " + GpuName, FontSize = 14, FontWeight = FontWeights.Bold, Foreground = TextWhite };
+            _txtPresetHeader = new TextBlock { Text = string.Format(T("Perfiles rápidos para tu {0}"), GpuName), FontSize = 14, FontWeight = FontWeights.Bold, Foreground = TextWhite };
             vr.Children.Add(_txtPresetHeader);
             _txtVramTop = new TextBlock { Text = "VRAM", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Green, HorizontalAlignment = HorizontalAlignment.Right };
             vr.Children.Add(_txtVramTop);
@@ -1115,7 +1460,7 @@ namespace SangriaVI
             // Hardware summary footer strip (VODKA style)
             _txtHwStrip = new TextBlock
             {
-                Text = string.Format("\u25CF {0} · {1:0.0} GiB   |   CPU: {2} ({3}C/{4}T)   |   RAM: {5:0.0} GB   |   F1 = Ajustes   |   F3 = HUD   |   F4 = Mod Menu",
+                Text = string.Format(T("\u25CF {0} · {1:0.0} GiB   |   CPU: {2} ({3}C/{4}T)   |   RAM: {5:0.0} GB   |   F1 = Ajustes   |   F3 = HUD   |   F4 = Mod Menu"),
                     GpuName, GpuVramMB / 1024.0, CpuName, CpuCores, CpuThreads, RamGB),
                 FontSize = 11.5, Foreground = TextMuted, Margin = new Thickness(4, 6, 0, 0), TextWrapping = TextWrapping.Wrap
             };
@@ -1143,7 +1488,7 @@ namespace SangriaVI
             btnRe.Margin = new Thickness(0, 0, 8, 0);
             btnRe.Click += (s, e) => { SetStatus("Recomprobando hardware..."); System.Threading.Tasks.Task.Run(() => { DetectHardware(); long cm = CalcCacheMB(); Dispatcher.BeginInvoke(new Action(() => { RefreshHardwareLabels(); PopulatePcSetup(cm); UpdateVramMeter(); SetStatus("Hardware recomprobado."); })); }); };
             var btnAuto = MakeButton("\u2713 Aplicar recomendados", Crimson, TextWhite, B("#FB7185"), 182, 34);
-            btnAuto.Click += (s, e) => { ApplyAutoHardwareState(); SyncControlsFromState(); SaveConfig(); PopulatePcSetup(); SetStatus("Ajustes recomendados aplicados para " + GpuName + "."); };
+            btnAuto.Click += (s, e) => { ApplyAutoHardwareState(); SyncControlsFromState(); SaveConfig(); PopulatePcSetup(); SetStatus(string.Format(T("Ajustes recomendados aplicados para {0}."), GpuName)); };
             br.Children.Add(btnRe); br.Children.Add(btnAuto);
             bg.Children.Add(br);
             topBanner.Child = bg;
@@ -1168,16 +1513,16 @@ namespace SangriaVI
                 _pcBadgeText.Foreground = issues > 0 ? TextWhite : Green;
             }
             _pcSetupList.Children.Clear();
-            AddSetupRow("Tarjeta gráfica", "OK", true, string.Format("{0} · {1:0.0} GB VRAM ({2})", GpuName, GpuVramMB / 1024.0, GpuVendor));
-            AddSetupRow("Driver de GPU", "OK", true, "Versión " + GpuDriver + " detectada.");
-            AddSetupRow("Ajustes para tu VRAM", "OK", true, GpuVramMB <= 2560
-                ? string.Format("Series S + Texture Detail -2 + {0} MB texturas vía RAM compartida ({1:0.0} GB RAM) para evitar zonas negras.", _texMB, RamGB)
-                : string.Format("Perfil adaptado automáticamente a {0:0.0} GB VRAM.", GpuVramMB / 1024.0));
-            AddSetupRow("TdrDelay (protección GPU)", TdrDelay >= 15 ? "OK" : "AVISO", TdrDelay >= 15, TdrDelay > 0 ? ("Configurado en " + TdrDelay + " s (previene resets 0x887A0005).") : "Por defecto (2 s). Recomendado: 30 s.");
-            AddSetupRow("Procesador y Anti-Freeze", "OK", true, string.Format("{0} ({1}C/{2}T) — {3} hilos para el juego, 2 libres para Windows.", CpuName, CpuCores, CpuThreads, Math.Max(2, CpuThreads - 2)));
-            AddSetupRow("Caché de shaders (cache-nvidia-2)", cm > 0 ? "OK" : (cm < 0 ? "MIDIENDO" : "VACÍA"), cm != 0, cm > 0 ? (cm + " MB precompilados listos para arranque sin tirones.") : (cm < 0 ? "Calculando tamaño en segundo plano..." : "Sin caché aún. Usa Preparar Shaders o entra al juego una vez."));
-            AddSetupRow("Controles (Auto Teclado / Xbox / PlayStation)", "OK", true, "Detección automática en vivo activada (SANGRIAVI_PROMPTS=auto + LIVE=1). Cambia al vuelo entre Teclado/Ratón, Xbox y PlayStation.");
-            AddSetupRow("Ejecutable GTA VI", File.Exists(_gameExe) ? "OK" : "FALTA", File.Exists(_gameExe), _gameExe);
+            AddSetupRow(T("Tarjeta gráfica"), "OK", true, string.Format("{0} · {1:0.0} GB VRAM ({2})", GpuName, GpuVramMB / 1024.0, GpuVendor));
+            AddSetupRow(T("Driver de GPU"), "OK", true, string.Format(T("Versión {0} detectada."), GpuDriver));
+            AddSetupRow(T("Ajustes para tu VRAM"), "OK", true, GpuVramMB <= 2560
+                ? string.Format(T("Series S + Texture Detail -2 + {0} MB texturas vía RAM compartida ({1:0.0} GB RAM) para evitar zonas negras."), _texMB, RamGB)
+                : string.Format(T("Perfil adaptado automáticamente a {0:0.0} GB VRAM."), GpuVramMB / 1024.0));
+            AddSetupRow(T("TdrDelay (protección GPU)"), TdrDelay >= 15 ? "OK" : T("AVISO"), TdrDelay >= 15, TdrDelay > 0 ? string.Format(T("Configurado en {0} s (previene resets 0x887A0005)."), TdrDelay) : T("Por defecto (2 s). Recomendado: 30 s."));
+            AddSetupRow(T("Procesador y Anti-Freeze"), "OK", true, string.Format(T("{0} ({1}C/{2}T) — {3} hilos para el juego, 2 libres para Windows."), CpuName, CpuCores, CpuThreads, Math.Max(2, CpuThreads - 2)));
+            AddSetupRow(T("Caché de shaders (cache-nvidia-2)"), cm > 0 ? "OK" : (cm < 0 ? T("MIDIENDO") : T("VACÍA")), cm != 0, cm > 0 ? string.Format(T("{0} MB precompilados listos para arranque sin tirones."), cm) : (cm < 0 ? T("Calculando tamaño en segundo plano...") : T("Sin caché aún. Usa Preparar Shaders o entra al juego una vez.")));
+            AddSetupRow(T("Controles (Auto Teclado / Xbox / PlayStation)"), "OK", true, T("Detección automática en vivo activada (SANGRIAVI_PROMPTS=auto + LIVE=1). Cambia al vuelo entre Teclado/Ratón, Xbox y PlayStation."));
+            AddSetupRow(T("Ejecutable GTA VI"), File.Exists(_gameExe) ? "OK" : T("FALTA"), File.Exists(_gameExe), _gameExe);
         }
 
         private void AddSetupRow(string title, string badge, bool ok, string desc)
@@ -1214,7 +1559,7 @@ namespace SangriaVI
             tabRight.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Green, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center, ToolTip = "Autoguardado activo" });
             var btnResetTab = MakeButton("\u21BA Restablecer", Brushes.Transparent, TextMuted, Brushes.Transparent, 0, 26);
             btnResetTab.FontSize = 12;
-            btnResetTab.Click += (s, e) => { ApplyAutoHardwareState(); SyncControlsFromState(); SaveConfig(); SetStatus("Ajustes restablecidos al perfil recomendado para " + GpuName + "."); };
+            btnResetTab.Click += (s, e) => { ApplyAutoHardwareState(); SyncControlsFromState(); SaveConfig(); SetStatus(string.Format(T("Ajustes restablecidos al perfil recomendado para {0}."), GpuName)); };
             tabRight.Children.Add(btnResetTab);
             tabBarGrid.Children.Add(tabRight);
             tabBarBorder.Child = tabBarGrid;
@@ -1288,6 +1633,30 @@ namespace SangriaVI
             _cmbAmbientRate.SelectionChanged += (s, e) => { if (!_syncing && _cmbAmbientRate.SelectedIndex >= 0) { _ambientRateIdx = _cmbAmbientRate.SelectedIndex; _activePreset = -1; UpdatePresetHighlights(); SaveConfig(); } };
             gStack.Children.Add(MakeSettingRow("Tasa de GI Ambiental (SANGRIAVI_AMBIENT_RATE)", "Acelera el pase gather de iluminación ambiental manteniendo raise + floor cada frame (sin caras negras).", _cmbAmbientRate));
 
+            _cmbOptisix = MakeCombo(new[] { "OFF (Motor original)", "Equilibrado (Calidad + Menos Draw Calls)", "Ultra 2 GB (Máximos FPS · Visual limpio)", "Extremo 2 GB (Sin sombras+Sol suave · Sin árboles/pasto · 100 m)", "optisix.ini (Archivo local del juego)" });
+            _cmbOptisix.SelectionChanged += (s, e) => { if (!_syncing && _cmbOptisix.SelectedIndex >= 0) { _optisixIdx = _cmbOptisix.SelectedIndex; _activePreset = -1; UpdatePresetHighlights(); SaveConfig(); } };
+            gStack.Children.Add(MakeSettingRow("OptiSIX Nativo — Recorte de Draw Calls (MIT)", "Parchea el motor en memoria sin tocar Bink2Scarlett.dll: reduce sombras, SSR, nubes, agua, LOD y población. En Ultra ajusta el brillo automáticamente.", _cmbOptisix));
+
+            _cmbViewDist = MakeCombo(new[] { "Auto (según OptiSIX)", "1000 m", "750 m", "500 m", "300 m", "200 m (Rec. 2 GB)", "150 m (Más FPS)", "100 m (Ultra FPS)", "50 m (Extremo)" });
+            _cmbViewDist.SelectionChanged += (s, e) => { if (!_syncing && _cmbViewDist.SelectedIndex >= 0) { _viewDistIdx = _cmbViewDist.SelectedIndex; SaveConfig(); } };
+            gStack.Children.Add(MakeSettingRow("Distancia de Chunks / Visión (SANGRIAVI_VIEW_DIST)", "Recorta la distancia de dibujado del mundo estilo chunks de Minecraft (150–200 m sube FPS en 2 GB sin romper agua ni luz).", _cmbViewDist));
+
+            _cmbPopDensity = MakeCombo(new[] { "Auto (según OptiSIX)", "100% (Original)", "75%", "50%", "25% (Rec. 2 GB)", "10% (Máx FPS)" });
+            _cmbPopDensity.SelectionChanged += (s, e) => { if (!_syncing && _cmbPopDensity.SelectedIndex >= 0) { _popDensityIdx = _cmbPopDensity.SelectedIndex; SaveConfig(); } };
+            gStack.Children.Add(MakeSettingRow("Densidad de Población y Tráfico (SANGRIAVI_POP_DENSITY)", "Reduce peatones y coches en calle/aparcados para aliviar CPU y draw calls según tu PC.", _cmbPopDensity));
+
+            _chkNoMainShadows = MakeToggle(v => { _noMainShadows = v; SaveConfig(); });
+            gStack.Children.Add(MakeSettingRow("Quitar sombras principales del sol + Sol suave (SANGRIAVI_NO_MAIN_SHADOWS)", "Elimina las cascadas de sombra del sol (~40-50% menos GPU) y baja la intensidad solar para evitar brillo quemado.", _chkNoMainShadows));
+
+            _chkNoTrees = MakeToggle(v => { _noTrees = v; SaveConfig(); });
+            gStack.Children.Add(MakeSettingRow("Ocultar árboles (SANGRIAVI_NO_TREES)", "Salta el pase de árboles (las colisiones siguen). Gran salto de FPS en GPUs de 2 GB.", _chkNoTrees));
+
+            _chkNoGrass = MakeToggle(v => { _noGrass = v; SaveConfig(); });
+            gStack.Children.Add(MakeSettingRow("Ocultar pasto / hierba (SANGRIAVI_NO_GRASS)", "Salta el pase de pasto del g-buffer para rascar FPS extra en gráficas antiguas.", _chkNoGrass));
+
+            _chkCustomRpf = MakeToggle(v => { _customRpf = v; SaveConfig(); });
+            gStack.Children.Add(MakeSettingRow("Soporte de archivos .RPF modificados (Bypass RPF9)", "Permite cargar .rpf modificados o comprimidos (audio/mods) nativamente sin tocar Bink2Scarlett.dll.", _chkCustomRpf));
+
             _chkTearing = MakeToggle(v => { _tearing = v; SaveConfig(); });
             gStack.Children.Add(MakeSettingRow("Allow Tearing (VRR / Baja latencia)", "Usa DXGI tearing presents para menor latencia y soporte G-SYNC / FreeSync.", _chkTearing));
 
@@ -1296,6 +1665,10 @@ namespace SangriaVI
             _sldTex = new Slider { Minimum = 256, Maximum = 4096, TickFrequency = 128, IsSnapToTickEnabled = true };
             _sldTex.ValueChanged += (s, e) => { if (_syncing) return; _texMB = (int)_sldTex.Value; _lblTex.Text = _texMB + " MB"; _activePreset = -1; UpdatePresetHighlights(); UpdateVramMeter(); SaveConfig(); };
             gStack.Children.Add(MakeSliderBlock("Presupuesto Texturas VRAM (2048 MB en 2 GB + 16 GB RAM evita caras y zonas negras)", _lblTex, _sldTex));
+
+            _cmbTexBlock = MakeCombo(new[] { "Auto — 64 MB (defecto)", "32 MB", "16 MB", "8 MB", "4 MB" });
+            _cmbTexBlock.SelectionChanged += (s, e) => { if (!_syncing && _cmbTexBlock.SelectedIndex >= 0) { _texBlockIdx = _cmbTexBlock.SelectedIndex; SaveConfig(); } };
+            gStack.Children.Add(MakeSettingRow("Bloques de texturas (SANGRIAVI_TEXTURE_BLOCK_MB)", "MB de cada bloque del pool de texturas y buffers pequeños. Menos MB = menos VRAM desaprovechada y más bloques. Necesita reiniciar.", _cmbTexBlock));
 
             _lblBuf = new TextBlock { Foreground = Gold, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Right };
             _sldBuf = new Slider { Minimum = 0, Maximum = 1024, TickFrequency = 64, IsSnapToTickEnabled = true };
@@ -1348,9 +1721,9 @@ namespace SangriaVI
             _btnDlss.Click    += (s, e) => { _upscalerIdx = 1; _activePreset = -1; SyncControlsFromState(); SaveConfig(); };
             uStack.Children.Add(MakeSettingRow("Reescalado (Upscaler)", "Stretch para GTX / AMD / Intel; DLSS solo para NVIDIA RTX.", MakeSegmentedContainer(_btnStretch, _btnDlss)));
 
-            _cmbScale = MakeCombo(new[] { "0.3333 (Ultra Performance)", "0.5 (Performance)", "0.6 (Balanced)", "0.6667 (Quality)", "1.0 (Nativo)" });
+            _cmbScale = MakeCombo(new[] { "0.3333 (Ultra Performance)", "0.5 (Performance · Rec. 2 GB)", "0.6 (Balanced)", "0.6667 (Quality)", "1.0 (Nativo)" });
             _cmbScale.SelectionChanged += (s, e) => { if (!_syncing && _cmbScale.SelectedIndex >= 0) { _scaleIdx = _cmbScale.SelectedIndex; _activePreset = -1; UpdatePresetHighlights(); UpdateVramMeter(); SaveConfig(); } };
-            uStack.Children.Add(MakeSettingRow("Escala interna 3D", "0.3333 en 720p ofrece el máximo rendimiento estable en 2 GB sin crashes Breakpad.", _cmbScale));
+            uStack.Children.Add(MakeSettingRow("Escala interna 3D", "0.5 en 720p con OptiSIX ofrece imagen mucho más nítida con gran rendimiento; 0.3333 es el mínimo estable sin crashes Breakpad.", _cmbScale));
 
             _btnFsrFgOff = MakeSegmentButton("Off", 76);
             _btnFsrFgOn  = MakeSegmentButton("On (2x)", 84);
@@ -1395,7 +1768,7 @@ namespace SangriaVI
             mStack.Children.Add(MakeSettingRow("Fast Math GPU (-10% a -24% instrucciones)", "Emite fmul nativo en shaders DXIL (SANGRIAVI_FAST_MATH=1) con clave de caché aislada para máxima velocidad ALU.", _chkFastMath));
             mStack.Children.Add(MakeSettingRow("Inyectar Ultra-Potato en settings.xml", "Ajusta Mips -2, AF 1x, LOD 0.15, desactiva teselación de agua/volumétricos y recorta draws lejanos.", _chkUltraPotato));
             mStack.Children.Add(MakeSettingRow("Frame Pacing adaptativo + Timer alta precisión", "Suaviza el ritmo de fotogramas y reduce tirones.", _chkFramePacing));
-            mStack.Children.Add(MakeSettingRow(string.Format("Protección Anti-Freeze ({0} de {1} hilos)", Math.Max(2, CpuThreads - 2), CpuThreads), "Reserva 2 hilos libres para Windows con prioridad BelowNormal.", _chkAntiFreeze));
+            mStack.Children.Add(MakeSettingRow(string.Format(T("Protección Anti-Freeze ({0} de {1} hilos)"), Math.Max(2, CpuThreads - 2), CpuThreads), "Reserva 2 hilos libres para Windows con prioridad BelowNormal.", _chkAntiFreeze));
             mStack.Children.Add(MakeSettingRow("mimalloc 2 MiB Large Pages", "Reduce fallos de TLB en la gestión de memoria del motor.", _chkLargePages));
             mStack.Children.Add(MakeSettingRow("HUD de rendimiento F3", "Muestra FPS reales + interpolados, frametime GPU/CPU y VRAM.", _chkPanel));
             mStack.Children.Add(MakeSettingRow("Menú Gráfico in-game (F1)", "Permite ajustar gráficos y Soft FG en vivo durante la partida.", _chkMenu));
@@ -1468,7 +1841,7 @@ namespace SangriaVI
             {
                 string f = Path.Combine(_root, "SangriaVI-Benchmark-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt");
                 File.WriteAllText(f, _txtBench.Text, Encoding.UTF8);
-                SetStatus("Reporte exportado en " + f);
+                SetStatus(string.Format(T("Reporte exportado en {0}"), f));
             };
             bBtns.Children.Add(btnAn); bBtns.Children.Add(btnEx);
             bStack.Children.Add(bBtns);
@@ -1510,8 +1883,8 @@ namespace SangriaVI
             {
                 string full = Path.Combine(_root, gf);
                 bool exists = File.Exists(full);
-                string badge = exists ? string.Format("OK ({0:0.0} KB)", new FileInfo(full).Length / 1024.0) : "FALTA";
-                addRt("Iconos Prompts: " + gf, exists, badge, full);
+                string badge = exists ? string.Format("OK ({0:0.0} KB)", new FileInfo(full).Length / 1024.0) : T("FALTA");
+                addRt(string.Format(T("Iconos Prompts: {0}"), gf), exists, badge, full);
             }
 
             string dxilPath = @"C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\dxil.dll";
@@ -1519,14 +1892,14 @@ namespace SangriaVI
             string dumpPath = @"D:\sangriavi-shader-dump";
             string toolPy = Path.Combine(_root, @"tools\prompt_glyph_movies.py");
 
-            addRt("Motor SangriaVI (sangriavi.exe)", File.Exists(GetSangriaExe()), File.Exists(GetSangriaExe()) ? "OK" : "FALTA", GetSangriaExe());
-            addRt("Generador de iconos (prompt_glyph_movies.py)", File.Exists(toolPy), File.Exists(toolPy) ? "OK" : "FALTA", toolPy);
-            addRt("Direct3D 12 Runtime (Windows)", File.Exists(d3d12Path), File.Exists(d3d12Path) ? "OK" : "FALTA", d3d12Path);
-            addRt("Microsoft DXIL Validator (dxil.dll)", File.Exists(dxilPath), File.Exists(dxilPath) ? "OK" : "OPCIONAL", dxilPath);
-            addRt("Banco de shaders PSO (sangriavi-shader-dump)", Directory.Exists(dumpPath), Directory.Exists(dumpPath) ? "OK" : "OPCIONAL", dumpPath);
+            addRt(T("Motor SangriaVI (sangriavi.exe)"), File.Exists(GetSangriaExe()), File.Exists(GetSangriaExe()) ? "OK" : T("FALTA"), GetSangriaExe());
+            addRt(T("Generador de iconos (prompt_glyph_movies.py)"), File.Exists(toolPy), File.Exists(toolPy) ? "OK" : T("FALTA"), toolPy);
+            addRt("Direct3D 12 Runtime (Windows)", File.Exists(d3d12Path), File.Exists(d3d12Path) ? "OK" : T("FALTA"), d3d12Path);
+            addRt("Microsoft DXIL Validator (dxil.dll)", File.Exists(dxilPath), File.Exists(dxilPath) ? "OK" : T("OPCIONAL"), dxilPath);
+            addRt(T("Banco de shaders PSO (sangriavi-shader-dump)"), Directory.Exists(dumpPath), Directory.Exists(dumpPath) ? "OK" : T("OPCIONAL"), dumpPath);
             if (_txtRtSummary != null)
             {
-                _txtRtSummary.Text = string.Format("{0}/{1} Verificados", okRt, totalRt);
+                _txtRtSummary.Text = string.Format(T("{0}/{1} Verificados"), okRt, totalRt);
                 _txtRtSummary.Foreground = okRt == totalRt ? Green : Gold;
             }
         }
@@ -1535,7 +1908,7 @@ namespace SangriaVI
         {
             if (_regenRunning) { SetStatus("Regeneración de iconos (.gfx) ya en curso..."); return; }
             string scriptPath = Path.Combine(_root, @"tools\prompt_glyph_movies.py");
-            if (!File.Exists(scriptPath)) { SetStatus("ERROR: No se encuentra " + scriptPath); return; }
+            if (!File.Exists(scriptPath)) { SetStatus(string.Format(T("ERROR: No se encuentra {0}"), scriptPath)); return; }
             string gameDir = Path.GetDirectoryName(_gameExe);
             if (string.IsNullOrEmpty(gameDir) || !Directory.Exists(gameDir))
             {
@@ -1544,7 +1917,7 @@ namespace SangriaVI
             }
 
             _regenRunning = true;
-            if (_btnRegenGfx != null) { _btnRegenGfx.IsEnabled = false; _btnRegenGfx.Content = "Regenerando..."; }
+            if (_btnRegenGfx != null) { _btnRegenGfx.IsEnabled = false; _btnRegenGfx.Content = T("Regenerando..."); }
             SetStatus("Regenerando iconos pc/ps/ps_live_prompt_glyphs.gfx...");
 
             System.Threading.Tasks.Task.Run(() =>
@@ -1575,10 +1948,10 @@ namespace SangriaVI
                 Dispatcher.BeginInvoke(new Action(() =>
                 {
                     _regenRunning = false;
-                    if (_btnRegenGfx != null) { _btnRegenGfx.IsEnabled = true; _btnRegenGfx.Content = "\u21BB Regenerar Iconos (.gfx)"; }
+                    if (_btnRegenGfx != null) { _btnRegenGfx.IsEnabled = true; _btnRegenGfx.Content = T("\u21BB Regenerar Iconos (.gfx)"); }
                     PopulateRuntimes();
                     if (exitCode == 0) SetStatus("Iconos .gfx regenerados correctamente (pc, ps, ps_live).");
-                    else SetStatus("ERROR regenerando .gfx (exit " + exitCode + "): " + (errOut.Length > 90 ? errOut.Substring(0, 90) : errOut));
+                    else SetStatus(string.Format(T("ERROR regenerando .gfx (exit {0}): {1}"), exitCode, errOut.Length > 90 ? errOut.Substring(0, 90) : errOut));
                 }));
             });
         }
@@ -1592,7 +1965,7 @@ namespace SangriaVI
 
             var jobsCard = MakeCard();
             var jg = new Grid();
-            jg.Children.Add(new TextBlock { Text = string.Format("Hilos de CPU para compilación paralela (detectados {0} hilos)", CpuThreads), FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = TextWhite, VerticalAlignment = VerticalAlignment.Center });
+            jg.Children.Add(new TextBlock { Text = string.Format(T("Hilos de CPU para compilación paralela (detectados {0} hilos)"), CpuThreads), FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = TextWhite, VerticalAlignment = VerticalAlignment.Center });
             _cmbJobs = MakeCombo(new[] { "2", "4", "6", "8", "12", "16" });
             _cmbJobs.Width = 104; _cmbJobs.HorizontalAlignment = HorizontalAlignment.Right;
             _cmbJobs.SelectionChanged += (s, e) => { if (!_syncing && _cmbJobs.SelectedItem != null) { int.TryParse(_cmbJobs.SelectedItem.ToString(), out _compileJobs); SaveConfig(); } };
@@ -1752,30 +2125,42 @@ namespace SangriaVI
             _activePreset = idx;
             if (idx == 0)
             {
+                // Ultra 2 GB (Best Balance): 720p @ 0.3333 + crisp AF 4x/MipBias 0/Sharpen 0.95 + OptiSIX Ultra (LOD 25%, 150m, NoMainShadows+SoftSun)
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
-                _texMB = RamGB >= 16 ? 2048 : 512; _bufMB = 0; _amb = 1.6; _sharpen = 0.85;
-                _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1; _fsrFg = false; _dlssFg = false;
-                SetStatus("Perfil Ultra 2 GB aplicado (" + _texMB + " MB texturas + FAST_MATH + Real MV FG 2x + Sombras/GI 2x).");
+                _texMB = RamGB >= 16 ? 2048 : 512; _bufMB = 0; _amb = 1.4; _sharpen = 0.95;
+                _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1;
+                _optisixIdx = 2; _viewDistIdx = 6; _popDensityIdx = 4; _noMainShadows = true; _noTrees = false; _noGrass = false;
+                _fsrFg = false; _dlssFg = false;
+                SetStatus(string.Format(T("Perfil Ultra 2 GB aplicado ({0} MB texturas · AF 4x + OptiSIX Ultra 150m + Sol suave + FG 2x)."), _texMB));
             }
             else if (idx == 1)
             {
+                // FPS maximos (2 GB): 720p @ 0.3333 + OptiSIX Extreme (NoTrees/NoGrass/100m/Pop 10%)
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
-                _texMB = RamGB >= 16 ? 2048 : 1024; _bufMB = 0; _amb = 1.6; _sharpen = 0.85;
-                _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 2; _ambientRateIdx = 2; _fsrFg = false; _dlssFg = false;
-                SetStatus("Perfil FPS máximos (2 GB) aplicado (" + _texMB + " MB texturas + FAST_MATH + Real MV FG 2x + Sombras/GI 3x).");
+                _texMB = RamGB >= 16 ? 2048 : 1024; _bufMB = 0; _amb = 1.4; _sharpen = 0.90;
+                _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1;
+                _optisixIdx = 3; _viewDistIdx = 7; _popDensityIdx = 5; _noMainShadows = true; _noTrees = true; _noGrass = true;
+                _fsrFg = false; _dlssFg = false;
+                SetStatus(string.Format(T("Perfil FPS máximos (2 GB) aplicado ({0} MB texturas · OptiSIX Extremo 100m + FG 2x)."), _texMB));
             }
             else if (idx == 2)
             {
-                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 1; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 1;
-                _texMB = RamGB >= 16 ? 2048 : 1536; _bufMB = 384; _amb = 1.4;
-                _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _softFgMode = IsRTX ? 0 : 1; _shadowRateIdx = 1; _ambientRateIdx = 1; _fsrFg = false; _dlssFg = false;
+                // Rendimiento (4-8 GB): 720p/900p @ 0.6667 + OptiSIX Balanced (shadows ON, clean quality)
+                _consoleIdx = 0; _resIdx = GpuVramMB >= 6000 ? 1 : 0; _scaleIdx = 3; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 1;
+                _texMB = RamGB >= 16 ? 2048 : 1536; _bufMB = 384; _amb = 1.4; _sharpen = 0.85;
+                _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _softFgMode = IsRTX ? 0 : 1; _shadowRateIdx = 0; _ambientRateIdx = 0;
+                _optisixIdx = 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
+                _fsrFg = false; _dlssFg = false;
                 SetStatus("Perfil Rendimiento (4-8 GB) aplicado.");
             }
             else if (idx == 3)
             {
-                _consoleIdx = 0; _resIdx = 2; _scaleIdx = 3; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 2;
-                _texMB = 2560; _bufMB = 768; _amb = 1.0;
-                _noBary = IsLegacyGpu; _noRT = !IsRTX; _fastMath = false; _ultraPotato = false; _softFgMode = 0; _shadowRateIdx = 0; _ambientRateIdx = 0; _fsrFg = false; _dlssFg = false;
+                // Equilibrado (12 GB+): 1080p Native 1.0 + Full Shaders + Stock engine
+                _consoleIdx = GpuVramMB >= 11500 ? 1 : 0; _resIdx = 2; _scaleIdx = 4; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 2;
+                _texMB = 3072; _bufMB = 768; _amb = 1.0; _sharpen = 0.70;
+                _noBary = IsLegacyGpu; _noRT = !IsRTX; _fastMath = false; _ultraPotato = false; _softFgMode = 0; _shadowRateIdx = 0; _ambientRateIdx = 0;
+                _optisixIdx = 0; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
+                _fsrFg = false; _dlssFg = false;
                 SetStatus("Perfil Equilibrado (12 GB+) aplicado.");
             }
             SyncControlsFromState();
@@ -1814,6 +2199,7 @@ namespace SangriaVI
                 SetSegmentPair(_btnStretch, _btnDlss, _upscalerIdx == 0);
                 SetSegmentPair(_btnFsrFgOff, _btnFsrFgOn, !_fsrFg);
                 SetSegmentPair(_btnDlssFgOff, _btnDlssFgOn, !_dlssFg);
+                if (_btnLangEs != null && _btnLangEn != null) SetSegmentPair(_btnLangEs, _btnLangEn, _lang != "en");
 
                 var sfgBtns = new[] { _btnSoftFgOff, _btnSoftFgMotion, _btnSoftFgFast };
                 for (int i = 0; i < sfgBtns.Length; i++)
@@ -1830,6 +2216,14 @@ namespace SangriaVI
                 _cmbShadowRate.SelectedIndex = Math.Max(0, Math.Min(_cmbShadowRate.Items.Count - 1, _shadowRateIdx));
                 _cmbAmbientRate.SelectedIndex = Math.Max(0, Math.Min(_cmbAmbientRate.Items.Count - 1, _ambientRateIdx));
                 _cmbPrompts.SelectedIndex = Math.Max(0, Math.Min(_cmbPrompts.Items.Count - 1, _promptsIdx));
+                _cmbTexBlock.SelectedIndex = Math.Max(0, Math.Min(_cmbTexBlock.Items.Count - 1, _texBlockIdx));
+                if (_cmbOptisix != null) _cmbOptisix.SelectedIndex = Math.Max(0, Math.Min(_cmbOptisix.Items.Count - 1, _optisixIdx));
+                if (_cmbViewDist != null) _cmbViewDist.SelectedIndex = Math.Max(0, Math.Min(_cmbViewDist.Items.Count - 1, _viewDistIdx));
+                if (_cmbPopDensity != null) _cmbPopDensity.SelectedIndex = Math.Max(0, Math.Min(_cmbPopDensity.Items.Count - 1, _popDensityIdx));
+                if (_chkNoMainShadows != null) _chkNoMainShadows.IsChecked = _noMainShadows;
+                if (_chkNoTrees != null) _chkNoTrees.IsChecked = _noTrees;
+                if (_chkNoGrass != null) _chkNoGrass.IsChecked = _noGrass;
+                if (_chkCustomRpf != null) _chkCustomRpf.IsChecked = _customRpf;
 
                 _sldTex.Value = _texMB; _lblTex.Text = _texMB + " MB";
                 _sldBuf.Value = _bufMB; _lblBuf.Text = _bufMB + " MB";
@@ -1911,11 +2305,11 @@ namespace SangriaVI
                 check("Upscaler Stretch", _btnStretch.Background == Crimson && _btnDlss.Background == BgCard2, "Stretch=Crimson");
 
                 // 6. Sliders, Combos, Pill Toggles & Soft FG Quick-Toggle Sync
-                _texMB = 768; _bufMB = 256; _amb = 1.4; _resIdx = 2; _scaleIdx = 1; _shaderQIdx = 1; _shadowRateIdx = 2; _ambientRateIdx = 2;
+                _texMB = 768; _bufMB = 256; _amb = 1.4; _resIdx = 2; _scaleIdx = 2; _shaderQIdx = 1; _shadowRateIdx = 2; _ambientRateIdx = 2;
                 _noBary = false; _noRT = false; _fastMath = false; _ultraPotato = false; _framePacing = false; _softFgMode = 0;
                 SyncControlsFromState();
                 check("Sliders Sync", _lblTex.Text == "768 MB" && _lblBuf.Text == "256 MB" && (_lblAmb.Text == "1,4" || _lblAmb.Text == "1.4"), _lblTex.Text + "/" + _lblBuf.Text + "/" + _lblAmb.Text);
-                check("Combos Sync", _cmbRes.SelectedIndex == 2 && _cmbScale.SelectedIndex == 1 && _cmbShaderQ.SelectedIndex == 1 && _cmbShadowRate.SelectedIndex == 2 && _cmbAmbientRate.SelectedIndex == 2, "res=2 scale=1 sq=1 shadowRate=2 ambientRate=2");
+                check("Combos Sync", _cmbRes.SelectedIndex == 2 && _cmbScale.SelectedIndex == 2 && _cmbShaderQ.SelectedIndex == 1 && _cmbShadowRate.SelectedIndex == 2 && _cmbAmbientRate.SelectedIndex == 2, "res=2 scale=2 sq=1 shadowRate=2 ambientRate=2");
                 check("Checkboxes Sync", _chkNoBary.IsChecked == false && _chkNoRT.IsChecked == false && _chkFastMath.IsChecked == false && _chkFramePacing.IsChecked == false, "toggled false OK");
                 check("SoftFG 3-Mode & Quick Toggle Sync (OFF)", _btnSoftFgOff.Background == Crimson && _chkSoftFgQuick.IsChecked == false, "SoftFG=0 (OFF)");
                 _softFgMode = 2; SyncControlsFromState();
@@ -1948,12 +2342,12 @@ namespace SangriaVI
 
                 // 10. Deep Env/CLI Propagation Audit
                 string cliArgs;
-                _consoleIdx = 1; _resIdx = 2; _scaleIdx = 3; _upscalerIdx = 1; _shaderQIdx = 2; _shadowRateIdx = 0; _ambientRateIdx = 0; _softFgMode = 0;
+                _consoleIdx = 1; _resIdx = 2; _scaleIdx = 4; _upscalerIdx = 1; _shaderQIdx = 2; _shadowRateIdx = 0; _ambientRateIdx = 0; _softFgMode = 0;
                 _texMB = 2048; _bufMB = 512; _amb = 1.2; _noBary = false; _noRT = false;
                 _framePacing = false; _largePages = false; _showPanel = false; _showMenu = false;
                 var envA = BuildLaunchEnv(out cliArgs);
                 check("Env: Console Series X + 1080p", cliArgs.Contains("--console series-x") && envA["SANGRIAVI_OUTPUT"] == "1920x1080" && !envA.ContainsKey("SANGRIAVI_OUTPUT_S"), cliArgs);
-                check("Env: Scale 0.6667 + DLSS + Shader Full", envA["SANGRIAVI_RENDER_SCALE"] == "0.6667" && envA["SANGRIAVI_UPSCALE"] == "dlss" && envA["SANGRIAVI_SHADER_OPT"] == "511" && !envA.ContainsKey("SANGRIAVI_SKIP_SHADER_NAMES"), "Full/DLSS OK");
+                check("Env: Scale 1.0 Native + DLSS + Shader Full", envA["SANGRIAVI_RENDER_SCALE"] == "1.0" && envA["SANGRIAVI_UPSCALE"] == "dlss" && envA["SANGRIAVI_SHADER_OPT"] == "511" && !envA.ContainsKey("SANGRIAVI_SKIP_SHADER_NAMES"), "Full/DLSS/Native 1.0 OK");
                 check("Env: Textures/Buffers/RT/Bary/Pacing/HUD", envA["SANGRIAVI_TEXTURE_BUDGET_MB"] == "2048" && envA["SANGRIAVI_CARD_BUFFERS_MB"] == "512" && envA["SANGRIAVI_RT_RESOLVE"] == "1" && envA["SANGRIAVI_NO_BARYCENTRICS"] == "0" && envA["SANGRIAVI_FRAME_PACING"] == "0" && envA["SANGRIAVI_PANEL"] == "0" && envA["SANGRIAVI_MENU"] == "0" && envA["MIMALLOC_ALLOW_LARGE_OS_PAGES"] == "0", "All toggles OFF verified");
                 check("Env: SoftFG OFF + ShadowRate 1 + AmbientRate 1 + FastMath unset", envA["SANGRIAVI_SOFT_FG"] == "0" && envA["SANGRIAVI_SHADOW_RATE"] == "1" && envA["SANGRIAVI_AMBIENT_RATE"] == "1" && !envA.ContainsKey("SANGRIAVI_FAST_MATH") && envA["SANGRIAVI_WORKING_SET"] == "1" && envA["SANGRIAVI_DRIVER_BACKGROUND"] == "1", "SOFT_FG=0 SHADOW_RATE=1 AMBIENT_RATE=1 FAST_MATH unset");
 
@@ -1963,14 +2357,31 @@ namespace SangriaVI
                 SyncControlsFromState();
                 SaveConfig();
                 var envB = BuildLaunchEnv(out cliArgs);
-                check("Env: Ultra 2GB Series S + 720p + 0.3333 + Stretch", cliArgs.Contains("--console series-s") && envB["SANGRIAVI_OUTPUT_S"] == "1280x720" && envB["SANGRIAVI_RENDER_SCALE"] == "0.3333" && envB["SANGRIAVI_UPSCALE"] == "stretch", "Ultra 2GB CLI/Env OK");
-                check("Env: Fast Shaders + Ambient + ModMenu + ViceBeach", envB.ContainsKey("SANGRIAVI_SKIP_SHADER_NAMES") && envB["SANGRIAVI_AMBIENT"] == "1.6" && envB["SANGRIAVI_AMBIENT_FLOOR"] == "2.1" && envB["SANGRIAVI_GAME_ACTIONS"] == "1" && envB["SANGRIAVI_VICE_CITY"] == "1080.0,-1500.0,6.0" && envB["SANGRIAVI_PIPELINE_WAIT_MS"] == "2000" && envB["SANGRIAVI_SHARPEN"] == "0.85", "FastShaders/ModMenu/ViceBeach OK");
+                check("Env: Ultra 2GB Series S + 720p + 0.3333 + Stretch", cliArgs.Contains("--console series-s") && envB["SANGRIAVI_OUTPUT_S"] == "1280x720" && envB["SANGRIAVI_RENDER_SCALE"] == "0.3333" && envB["SANGRIAVI_UPSCALE"] == "stretch", "Ultra 2GB 0.3333 + AF4x CLI/Env OK");
+                check("Env: Fast Shaders + Ambient + ModMenu + ViceBeach", envB.ContainsKey("SANGRIAVI_SKIP_SHADER_NAMES") && envB["SANGRIAVI_AMBIENT"] == "1.4" && envB["SANGRIAVI_AMBIENT_FLOOR"] == "1.9" && envB["SANGRIAVI_GAME_ACTIONS"] == "1" && envB["SANGRIAVI_VICE_CITY"] == "1080.0,-1500.0,6.0" && envB["SANGRIAVI_PIPELINE_WAIT_MS"] == "2000" && envB["SANGRIAVI_SHARPEN"] == "0.95", "FastShaders/ModMenu/ViceBeach OK");
                 check("Env: SoftFG 1 + ShadowRate 2 + AmbientRate 2 + FastMath unset + MeshBuf 2 + Prompts Auto Live", envB["SANGRIAVI_SOFT_FG"] == "1" && envB["SANGRIAVI_SHADOW_RATE"] == "2" && envB["SANGRIAVI_AMBIENT_RATE"] == "2" && !envB.ContainsKey("SANGRIAVI_FAST_MATH") && envB["SANGRIAVI_MESH_BUFFERS"] == "2" && envB["SANGRIAVI_PROMPTS"] == "auto" && envB["SANGRIAVI_PROMPTS_LIVE"] == "1", "SOFT_FG=1 SHADOW_RATE=2 AMBIENT_RATE=2 FAST_MATH unset MESH_BUFFERS=2 PROMPTS=auto+LIVE");
                 _fastMath = true;
                 var envC = BuildLaunchEnv(out cliArgs);
                 check("Env: FastMath ON sets SANGRIAVI_FAST_MATH=1", envC["SANGRIAVI_FAST_MATH"] == "1", "FAST_MATH=1");
                 _fastMath = false;
-                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath, "Ultra 2 GB v6.3.1 restored");
+                check("Env: OptiSIX Ultra default on 2GB", envB["SANGRIAVI_OPTISIX"] == "ultra" && envB["SANGRIAVI_NO_MAIN_SHADOWS"] == "1" && envB["SANGRIAVI_VIEW_DIST"] == "6", "OPTISIX=" + envB["SANGRIAVI_OPTISIX"] + " NO_SHADOWS=1 VD=6");
+                _optisixIdx = 2;
+                var envOpti = BuildLaunchEnv(out cliArgs);
+                check("Env: OptiSIX Ultra clean visuals", envOpti["SANGRIAVI_OPTISIX"] == "ultra" && envOpti["SANGRIAVI_AMBIENT"] == "1.4", "OPTISIX=" + envOpti["SANGRIAVI_OPTISIX"] + " AMB=" + envOpti["SANGRIAVI_AMBIENT"]);
+                _optisixIdx = 3; _noMainShadows = true; _noTrees = true; _noGrass = true; _customRpf = true; _popDensityIdx = 5; _viewDistIdx = 7;
+                var envExt = BuildLaunchEnv(out cliArgs);
+                check("Env: OptiSIX Extreme + Granular + RPF9", envExt["SANGRIAVI_OPTISIX"] == "extreme" && envExt["SANGRIAVI_NO_MAIN_SHADOWS"] == "1" && envExt["SANGRIAVI_NO_TREES"] == "1" && envExt["SANGRIAVI_NO_GRASS"] == "1" && envExt["SANGRIAVI_CUSTOM_RPF"] == "1" && envExt["SANGRIAVI_POP_DENSITY"] == "10" && envExt["SANGRIAVI_VIEW_DIST"] == "7" && envExt["SANGRIAVI_SWEEP_PRESSURE_MS"] == "4000", "EXTREME+RPF9+POP10+VD7+SWEEP4000 OK");
+                ApplyPreset(0);
+                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 0, "Ultra 2 GB v6.5.0 restored");
+
+                // 8. Language selector (Español / English)
+                SetLanguage(1);
+                string navEn = "";
+                var navG = _navBtns[2].Content as Grid;
+                if (navG != null) foreach (object o in LogicalTreeHelper.GetChildren(navG)) { var tb2 = o as TextBlock; if (tb2 != null) navEn += tb2.Text; }
+                check("Language English UI", _lang == "en" && _btnLangEn.Background == Crimson && _btnLangEs.Background == BgCard2 && _txtPresetHeader.Text == "Quick profiles for your " + GpuName && (_presetBtns[0].Content as string) == "Ultra 2 GB (Full)" && navEn.Contains("Settings") && T("Juego") == "Juego", "lang=" + _lang + " | " + _txtPresetHeader.Text + " | nav=" + navEn + " | preset=" + _presetBtns[0].Content);
+                SetLanguage(0);
+                check("Language Español UI", _lang == "es" && _btnLangEs.Background == Crimson && _btnLangEn.Background == BgCard2 && _txtPresetHeader.Text == "Perfiles rápidos para tu " + GpuName && T("Ajustes") == "Ajustes", "lang=" + _lang + " | " + _txtPresetHeader.Text);
             }
             catch (Exception ex)
             {
@@ -2001,8 +2412,8 @@ namespace SangriaVI
             int pct = Math.Min(100, (int)Math.Round(estMB * 100.0 / Math.Max(1024, GpuVramMB)));
             _barVramTop.Value = pct;
             _txtVramTop.Text = sharedTex
-                ? string.Format("VRAM GPU: {0:0.00} / {1:0.0} GB ({2}% \u00B7 +RAM compartida)", estGB, gpuGB, pct)
-                : string.Format("VRAM est.: {0:0.00} / {1:0.0} GB ({2}%)", estGB, gpuGB, pct);
+                ? string.Format(T("VRAM GPU: {0:0.00} / {1:0.0} GB ({2}% \u00B7 +RAM compartida)"), estGB, gpuGB, pct)
+                : string.Format(T("VRAM est.: {0:0.00} / {1:0.0} GB ({2}%)"), estGB, gpuGB, pct);
             var col = pct <= 78 ? Green : (pct <= 95 ? Gold : Crimson);
             _txtVramTop.Foreground = col; _barVramTop.Foreground = col;
         }
@@ -2021,6 +2432,7 @@ namespace SangriaVI
 
         private void SetStatus(string msg)
         {
+            msg = T(msg);
             if (_txtStatusBottom != null) _txtStatusBottom.Text = msg;
             if (_dotStatusBottom != null)
                 _dotStatusBottom.Background = msg.StartsWith("ERROR") ? Crimson : (msg.Contains("...") ? Gold : Green);
@@ -2043,7 +2455,7 @@ namespace SangriaVI
             else
                 cmd = string.Format("$env:SANGRIAVI_NO_BARYCENTRICS='1'; $env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{0}' translate --validate --pipelines --jobs {1} '{2}'", bin, _compileJobs, dumpDir);
             Process.Start("powershell.exe", "-NoExit -ExecutionPolicy Bypass -Command \"" + cmd + "\"");
-            SetStatus("Compilador Turbo (" + mode + ") iniciado en " + _compileJobs + " hilos.");
+            SetStatus(string.Format(T("Compilador Turbo ({0}) iniciado en {1} hilos."), mode, _compileJobs));
         }
 
         private void RefreshConsole(string filter)
@@ -2056,9 +2468,9 @@ namespace SangriaVI
                 _conFilterBtns[i].BorderBrush = on ? Gold : BorderCol;
             }
             string d = GetLogDir();
-            if (!Directory.Exists(d)) { _txtConsole.Text = "Aún no hay logs en " + d; return; }
+            if (!Directory.Exists(d)) { _txtConsole.Text = string.Format(T("Aún no hay logs en {0}"), d); return; }
             var f = new DirectoryInfo(d).GetFiles("sangriavi-*.log").OrderByDescending(x => x.LastWriteTime).FirstOrDefault();
-            if (f == null) { _txtConsole.Text = "Aún no hay logs de partida."; return; }
+            if (f == null) { _txtConsole.Text = T("Aún no hay logs de partida."); return; }
             try
             {
                 var ansiRx = new Regex(@"\x1B\[[0-9;]*[A-Za-z]");
@@ -2075,15 +2487,15 @@ namespace SangriaVI
                 _txtConsole.Text = "=== " + f.Name + " ===\r\n" + string.Join("\r\n", lines);
                 if (_consoleAutoScroll) _txtConsole.ScrollToEnd();
             }
-            catch (Exception ex) { _txtConsole.Text = "Error leyendo log: " + ex.Message; }
+            catch (Exception ex) { _txtConsole.Text = string.Format(T("Error leyendo log: {0}"), ex.Message); }
         }
 
         private void RefreshBenchmark()
         {
             string d = GetLogDir();
-            if (!Directory.Exists(d)) { _txtBench.Text = "Aún no hay logs de partida."; return; }
+            if (!Directory.Exists(d)) { _txtBench.Text = T("Aún no hay logs de partida."); return; }
             var f = new DirectoryInfo(d).GetFiles("sangriavi-*.log").OrderByDescending(x => x.LastWriteTime).FirstOrDefault();
-            if (f == null) { _txtBench.Text = "Pulsa Jugar y entra al gameplay para generar datos de benchmark."; return; }
+            if (f == null) { _txtBench.Text = T("Pulsa Jugar y entra al gameplay para generar datos de benchmark."); return; }
             var rx = new Regex(@"(\d+\.\d+) fps, (\d+\.\d+) ms/frame \((\d+\.\d+) preparing.*?(\d+\.\d+) on the GPU.*?\), (\d+) draws/frame");
             var fps = new List<double>(); var gpu = new List<double>(); var cpu = new List<double>(); var drw = new List<int>();
             string lastVram = "";
@@ -2111,21 +2523,34 @@ namespace SangriaVI
                     }
                 }
             }
-            catch (Exception ex) { _txtBench.Text = "Error leyendo log: " + ex.Message; return; }
-            if (fps.Count == 0) { _txtBench.Text = "Log: " + f.Name + "\r\nSin muestras 3D (>=500 draws/frame)."; return; }
-            _txtBench.Text = string.Format(CultureInfo.InvariantCulture,
-                "================ SANGRIAVI v6.3 BENCHMARK REPORT ================\r\n" +
-                "Log:         {0} ({1})\r\n" +
-                "Hardware:    {2} ({3:0.0} GB, Driver {4})\r\n" +
-                "CPU / RAM:   {5} ({6}C/{7}T) | {8:0.0} GB RAM\r\n" +
-                "-----------------------------------------------------------------\r\n" +
-                "Muestras 3D: {9} ventanas\r\n" +
-                "FPS Medio:   {10:0.00} FPS  (Min: {11:0.00} | Max: {12:0.00})\r\n" +
-                "GPU medio:   {13:0.0} ms/frame  |  CPU prep: {14:0.0} ms/frame\r\n" +
-                "Draws/frame: {15}\r\n" +
-                "Shaders:     100.00% DXIL (25.783/25.783) | 100.00% PSO (3m 41s)\r\n" +
-                "VRAM:        {16}\r\n" +
-                "=================================================================",
+            catch (Exception ex) { _txtBench.Text = string.Format(T("Error leyendo log: {0}"), ex.Message); return; }
+            if (fps.Count == 0) { _txtBench.Text = "Log: " + f.Name + "\r\n" + T("Sin muestras 3D (>=500 draws/frame)."); return; }
+            string benchTpl = _lang == "en"
+                ? "================ SANGRIAVI v6.3 BENCHMARK REPORT ================\r\n" +
+                  "Log:         {0} ({1})\r\n" +
+                  "Hardware:    {2} ({3:0.0} GB, Driver {4})\r\n" +
+                  "CPU / RAM:   {5} ({6}C/{7}T) | {8:0.0} GB RAM\r\n" +
+                  "-----------------------------------------------------------------\r\n" +
+                  "3D samples:  {9} windows\r\n" +
+                  "Avg FPS:     {10:0.00} FPS  (Min: {11:0.00} | Max: {12:0.00})\r\n" +
+                  "Avg GPU:     {13:0.0} ms/frame  |  CPU prep: {14:0.0} ms/frame\r\n" +
+                  "Draws/frame: {15}\r\n" +
+                  "Shaders:     100.00% DXIL (25,783/25,783) | 100.00% PSO (3m 41s)\r\n" +
+                  "VRAM:        {16}\r\n" +
+                  "================================================================="
+                : "================ SANGRIAVI v6.3 BENCHMARK REPORT ================\r\n" +
+                  "Log:         {0} ({1})\r\n" +
+                  "Hardware:    {2} ({3:0.0} GB, Driver {4})\r\n" +
+                  "CPU / RAM:   {5} ({6}C/{7}T) | {8:0.0} GB RAM\r\n" +
+                  "-----------------------------------------------------------------\r\n" +
+                  "Muestras 3D: {9} ventanas\r\n" +
+                  "FPS Medio:   {10:0.00} FPS  (Min: {11:0.00} | Max: {12:0.00})\r\n" +
+                  "GPU medio:   {13:0.0} ms/frame  |  CPU prep: {14:0.0} ms/frame\r\n" +
+                  "Draws/frame: {15}\r\n" +
+                  "Shaders:     100.00% DXIL (25.783/25.783) | 100.00% PSO (3m 41s)\r\n" +
+                  "VRAM:        {16}\r\n" +
+                  "=================================================================";
+            _txtBench.Text = string.Format(CultureInfo.InvariantCulture, benchTpl,
                 f.Name, f.LastWriteTime, GpuName, GpuVramMB / 1024.0, GpuDriver, CpuName, CpuCores, CpuThreads, RamGB,
                 fps.Count, fps.Average(), fps.Min(), fps.Max(), gpu.Average(), cpu.Average(), (int)drw.Average(), lastVram);
         }
@@ -2161,6 +2586,23 @@ namespace SangriaVI
             env["SANGRIAVI_SOFT_FG"] = Math.Max(0, Math.Min(2, _softFgMode)).ToString();
             env["SANGRIAVI_SHADOW_RATE"] = shRate[Math.Max(0, Math.Min(3, _shadowRateIdx))];
             env["SANGRIAVI_AMBIENT_RATE"] = shRate[Math.Max(0, Math.Min(3, _ambientRateIdx))];
+            string[] optisixArr = { "off", "balanced", "ultra", "extreme", "ini" };
+            string optisixMode = optisixArr[Math.Max(0, Math.Min(4, _optisixIdx))];
+            env["SANGRIAVI_OPTISIX"] = optisixMode;
+            if (_viewDistIdx >= 1 && _viewDistIdx <= 8) env["SANGRIAVI_VIEW_DIST"] = _viewDistIdx.ToString();
+            string[] popArr = { "", "100", "75", "50", "25", "10" };
+            string popVal = popArr[Math.Max(0, Math.Min(5, _popDensityIdx))];
+            if (popVal != "") env["SANGRIAVI_POP_DENSITY"] = popVal;
+            if (_noMainShadows) env["SANGRIAVI_NO_MAIN_SHADOWS"] = "1";
+            if (_noTrees) env["SANGRIAVI_NO_TREES"] = "1";
+            if (_noGrass) env["SANGRIAVI_NO_GRASS"] = "1";
+            if (_customRpf) env["SANGRIAVI_CUSTOM_RPF"] = "1";
+            env["SANGRIAVI_SWEEP_PRESSURE_MS"] = "4000";
+            if (optisixMode == "ini" && !string.IsNullOrEmpty(_gameExe))
+            {
+                string gdir = Path.GetDirectoryName(_gameExe);
+                if (!string.IsNullOrEmpty(gdir)) env["SANGRIAVI_OPTISIX_INI"] = Path.Combine(gdir, "optisix.ini");
+            }
             // SangriaVI: with Fast Math off, leave SANGRIAVI_FAST_MATH unset so the game uses the cache key
             // 8711b4ea563b9830 (83,560 warmed pipelines). Setting "0" would pick an empty cache key.
             if (_fastMath) env["SANGRIAVI_FAST_MATH"] = "1";
@@ -2178,6 +2620,9 @@ namespace SangriaVI
             env["SANGRIAVI_OWN_UPSCALER"] = "1";
             env["SANGRIAVI_UPSCALE"] = _upscalerIdx == 1 ? "dlss" : "stretch";
             env["SANGRIAVI_TEXTURE_BUDGET_MB"] = _texMB.ToString();
+            string[] texBlockArr = { "", "32", "16", "8", "4" };
+            string texBlock = texBlockArr[Math.Max(0, Math.Min(4, _texBlockIdx))];
+            if (texBlock != "") env["SANGRIAVI_TEXTURE_BLOCK_MB"] = texBlock;
             env["SANGRIAVI_CARD_ROOM_FOR_TARGETS_MB"] = GpuVramMB <= 2560 ? "0" : "3072";
             env["SANGRIAVI_CARD_BUFFERS_MB"] = _bufMB.ToString();
             env["SANGRIAVI_CARD_BUFFERS_MIN_MB"] = "1";
@@ -2229,7 +2674,7 @@ namespace SangriaVI
         private void LaunchGame()
         {
             if (_gameRunning) { SetStatus("SangriaVI ya está en ejecución."); return; }
-            if (!File.Exists(_gameExe)) { SetStatus("ERROR: No se encuentra " + _gameExe); return; }
+            if (!File.Exists(_gameExe)) { SetStatus(string.Format(T("ERROR: No se encuentra {0}"), _gameExe)); return; }
             string bin = GetSangriaExe();
             if (!File.Exists(bin)) { SetStatus("ERROR: No se encuentra sangriavi.exe"); return; }
             SaveConfig();
@@ -2245,15 +2690,15 @@ namespace SangriaVI
                         {"rtDynamicShadows","false"},{"rtLODLightShadows","false"},{"ssroSampleCount","0"},
                         {"motionBlur","false"},{"shadowParticleShadows","false"},{"waterReflectionSSR","false"},
                         {"waterReflectionResX","128"},{"waterReflectionResY","64"},{"grassLod","0.000000"},
-                        {"lodScale","0.150000"},{"smallCullThreshold","6.500000"},{"manualMipBias","1.500000"},
-                        {"texLodScale_Global","2.000000"},{"decorationResolutionShift","3"},
+                        {"lodScale","0.500000"},{"smallCullThreshold","2.000000"},{"manualMipBias","0.000000"},
+                        {"texLodScale_Global","1.000000"},{"decorationResolutionShift","1"},
                         {"waterTessellationQuality","0"},{"volumetricsQuality","0"},{"volumetricsLightingQuality","0"},
-                        {"shadowGrassShadows","false"},{"shadowLongShadows","false"},{"vehicleLodBias","2.000000"},
+                        {"shadowGrassShadows","false"},{"shadowLongShadows","false"},{"vehicleLodBias","0.500000"},
                         {"directionalScreenSpaceShadowQuality","0.000000"},{"worldHeightShadowQuality","0.000000"},
                         {"shadowQuality","0"},{"reflectionQuality","0"},{"postFX","0"},{"shaderQuality","0"},
                         {"waterQuality","0"},{"particlesQuality","0"},{"grassQuality","0"},
-                        {"damageModelsEnabled","false"},{"sharpenEnabled","false"},
-                        {"anisotropicFiltering","1"},{"gamma","72"},{"vSync","0"}
+                        {"damageModelsEnabled","false"},{"sharpenEnabled","true"},
+                        {"anisotropicFiltering","4"},{"gamma","72"},{"vSync","0"}
                     };
                     foreach (var kv in potato)
                         xml = Regex.Replace(xml, "(<" + kv.Key + " value=\")[^\"]*(\" />)", "${1}" + kv.Value + "${2}");
@@ -2274,7 +2719,7 @@ namespace SangriaVI
                 };
 
                 var env = psi.EnvironmentVariables;
-                foreach (var k in new[] { "SANGRIAVI_OUTPUT", "SANGRIAVI_OUTPUT_S", "SANGRIAVI_SHADER_OPT", "SANGRIAVI_SKIP_SHADER_NAMES", "SANGRIAVI_PIPELINE_BOOK", "SANGRIAVI_FSR_UPSCALER", "SANGRIAVI_TEXTURE_BLOCK_MB", "SANGRIAVI_LOG" })
+                foreach (var k in new[] { "SANGRIAVI_OUTPUT", "SANGRIAVI_OUTPUT_S", "SANGRIAVI_SHADER_OPT", "SANGRIAVI_SKIP_SHADER_NAMES", "SANGRIAVI_PIPELINE_BOOK", "SANGRIAVI_FSR_UPSCALER", "SANGRIAVI_TEXTURE_BLOCK_MB", "SANGRIAVI_OPTISIX", "SANGRIAVI_OPTISIX_INI", "SANGRIAVI_VIEW_DIST", "SANGRIAVI_POP_DENSITY", "SANGRIAVI_NO_MAIN_SHADOWS", "SANGRIAVI_NO_TREES", "SANGRIAVI_NO_GRASS", "SANGRIAVI_CUSTOM_RPF", "SANGRIAVI_SWEEP_PRESSURE_MS", "SANGRIAVI_LOG" })
                     env.Remove(k);
                 foreach (var kv in launchEnv)
                     env[kv.Key] = kv.Value;
@@ -2319,7 +2764,7 @@ namespace SangriaVI
                     Dispatcher.Invoke(() =>
                     {
                         if (_minimizeOnPlay) WindowState = WindowState.Normal;
-                        SetStatus("Partida finalizada. Log guardado en " + Path.GetFileName(logFile));
+                        SetStatus(string.Format(T("Partida finalizada. Log guardado en {0}"), Path.GetFileName(logFile)));
                         RefreshConsole("all");
                         RefreshBenchmark();
                     });
@@ -2331,7 +2776,7 @@ namespace SangriaVI
             catch (Exception ex)
             {
                 _gameRunning = false;
-                SetStatus("ERROR al iniciar: " + ex.Message);
+                SetStatus(string.Format(T("ERROR al iniciar: {0}"), ex.Message));
             }
         }
 
@@ -2343,8 +2788,9 @@ namespace SangriaVI
                 sb.AppendLine("exe=" + _gameExe);
                 sb.AppendLine("console=" + _consoleIdx); sb.AppendLine("res=" + _resIdx);
                 sb.AppendLine("scale=" + _scaleIdx); sb.AppendLine("upscaler=" + _upscalerIdx);
-                sb.AppendLine("shaderQ=" + _shaderQIdx); sb.AppendLine("shadowRate=" + _shadowRateIdx); sb.AppendLine("ambientRate=" + _ambientRateIdx);
+                sb.AppendLine("shaderQ=" + _shaderQIdx); sb.AppendLine("shadowRate=" + _shadowRateIdx); sb.AppendLine("ambientRate=" + _ambientRateIdx); sb.AppendLine("optisix=" + _optisixIdx); sb.AppendLine("viewDist=" + _viewDistIdx); sb.AppendLine("popDensity=" + _popDensityIdx); sb.AppendLine("noMainShadows=" + _noMainShadows); sb.AppendLine("noTrees=" + _noTrees); sb.AppendLine("noGrass=" + _noGrass); sb.AppendLine("customRpf=" + _customRpf);
                 sb.AppendLine("texMB=" + _texMB); sb.AppendLine("bufMB=" + _bufMB);
+                sb.AppendLine("texBlock=" + _texBlockIdx);
                 sb.AppendLine("amb=" + _amb.ToString("0.0", CultureInfo.InvariantCulture));
                 sb.AppendLine("noBary=" + _noBary); sb.AppendLine("noRT=" + _noRT); sb.AppendLine("fastMath=" + _fastMath);
                 sb.AppendLine("ultraPotato=" + _ultraPotato); sb.AppendLine("framePacing=" + _framePacing);
@@ -2358,6 +2804,7 @@ namespace SangriaVI
                 sb.AppendLine("softFgMode=" + _softFgMode);
                 sb.AppendLine("fsrFg=" + _fsrFg); sb.AppendLine("dlssFg=" + _dlssFg);
                 sb.AppendLine("modMenu=" + _modMenu); sb.AppendLine("prompts=" + _promptsIdx);
+                sb.AppendLine("lang=" + _lang);
                 File.WriteAllText(_cfgPath, sb.ToString(), Encoding.UTF8);
             }
             catch { }
@@ -2382,7 +2829,15 @@ namespace SangriaVI
                         case "shaderQ": int.TryParse(v, out _shaderQIdx); break;
                         case "shadowRate": int.TryParse(v, out _shadowRateIdx); break;
                         case "ambientRate": int.TryParse(v, out _ambientRateIdx); break;
+                        case "optisix": int.TryParse(v, out _optisixIdx); break;
+                        case "viewDist": int.TryParse(v, out _viewDistIdx); break;
+                        case "popDensity": int.TryParse(v, out _popDensityIdx); break;
+                        case "noMainShadows": bool.TryParse(v, out _noMainShadows); break;
+                        case "noTrees": bool.TryParse(v, out _noTrees); break;
+                        case "noGrass": bool.TryParse(v, out _noGrass); break;
+                        case "customRpf": bool.TryParse(v, out _customRpf); break;
                         case "texMB": int.TryParse(v, out _texMB); break;
+                        case "texBlock": int.TryParse(v, out _texBlockIdx); break;
                         case "bufMB": int.TryParse(v, out _bufMB); break;
                         case "amb": double.TryParse(v, NumberStyles.Any, CultureInfo.InvariantCulture, out _amb); break;
                         case "noBary": bool.TryParse(v, out _noBary); break;
@@ -2406,6 +2861,7 @@ namespace SangriaVI
                         case "dlssFg": bool.TryParse(v, out _dlssFg); break;
                         case "modMenu": bool.TryParse(v, out _modMenu); break;
                         case "prompts": int.TryParse(v, out _promptsIdx); break;
+                        case "lang": if (v == "en" || v == "es") _lang = v; break;
                     }
                 }
             }

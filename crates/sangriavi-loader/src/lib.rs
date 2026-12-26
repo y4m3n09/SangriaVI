@@ -29,6 +29,9 @@ mod crash;
 mod hooks;
 // SangriaVI: the game patches after VI-Patch (60 fps always, the others by `SANGRIAVI_VIPATCH_*`); docs/vi_patch.md.
 mod vipatch;
+// SangriaVI: native draw-call & graphics patches after OptiJuegos/OptiSIX (MIT License).
+#[cfg(windows)]
+mod optisix;
 // SangriaVI: where the title's own cheat system is, and the once-a-frame hook the trainer menu's game actions
 // run through (`SANGRIAVI_GAME_ACTIONS=1`); docs/mod-menu.md.
 pub mod game_actions;

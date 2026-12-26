@@ -123,6 +123,12 @@ pub fn load(prepared: &PreparedImage, dir: &Path) -> Result<LoadedImage> {
             "game patches: places changed (60 fps always; {}=1)",
             crate::vipatch::NO_VIGNETTE_ENV
         );
+        // SangriaVI: native OptiSIX graphics/draw-call reduction patches (MIT, OptiJuegos/OptiSIX).
+        // SAFETY: just mapped, and no title code has run.
+        let optisix_applied = unsafe { crate::optisix::apply_optisix(loaded.base(), &prepared.original_hash) };
+        if optisix_applied > 0 {
+            tracing::info!(applied = optisix_applied, "OptiSIX patches active ({})", crate::optisix::OPTISIX_ENV);
+        }
     }
     tracing::info!(
         base = format_args!("{:#x}", loaded.base()),
