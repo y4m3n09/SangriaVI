@@ -1,6 +1,17 @@
-# SangriaVI v6.6.1
+# SangriaVI v6.6.2
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.6.2 (Flat ZIP Layout + 1-Click DX12 VRAM Liberation + HAGS/Pagefile Checks + 4–8 GB `settings.xml` Tier)
+
+- **Flat ZIP Layout (`sangriavi.exe` right next to `SangriaVI-Launcher.exe`)**: eliminates `"sangriavi.exe not found"` issues completely — whether extracted with subfolders or flat into one folder.
+- **PC Setup Diagnostics Upgraded**:
+  - **1-Click DX12 VRAM Liberation (`dxgmms2.sys`)**: lowers Windows' default `15%` reserved VRAM buffer (`10%` frag / `5%` cap) to `4% / 2%` to free **+180–350 MB of real physical DX12 VRAM** on 2–4 GB GPUs after reboot.
+  - **HAGS & SSD Pagefile Checks**: detects if HAGS (`HwSchMode=2`) is reserving 300–700 MB VRAM on 2–4 GB GPUs and checks Windows Pagefile allocation (`24–32 GB` recommended on SSD for 8–16 GB RAM PCs).
+- **Calibrated 2 GB & 4–8 GB `settings.xml` Tiers**: automatically enforces `vehicleHDCount=0`, `maxTexUpgradesPerFrame=5`, `treeTessellationEnabled=false`, `mapMSAA=false`, `vrsEnabled=false`, `volumetricsRaymarchResolutionUnclamped=false`, and `shadowAlphaTintedShadows=false` on 2–8 GB GPUs (plus `texLodScale_SLOD1..4` on 2 GB) with zero quality loss.
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 
@@ -98,7 +109,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.6.1-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.6.2-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.

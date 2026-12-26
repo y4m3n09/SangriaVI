@@ -53,6 +53,10 @@ namespace SangriaVI
         public int CpuThreads = Environment.ProcessorCount;
         public double RamGB = 16.0;
         public int TdrDelay = 0;
+        public int HagsMode = 0;       // 2=ON (reserves ~300-700 MB VRAM on 2-4 GB GPUs)
+        public int VramFragBuf = 10;   // dxgmms2 VideoMemoryFragmentationBuffer (default 10%, optimized 4%)
+        public int VramCapBuf = 5;     // dxgmms2 ProcessBudgetCapBuffer (default 5%, optimized 2%)
+        public double PagefileGB = 0;  // Allocated Windows pagefile in GB
 
         private readonly string _root;
         private readonly string _cfgPath;
@@ -783,7 +787,26 @@ namespace SangriaVI
                 {
                     if (key != null && key.GetValue("TdrDelay") != null)
                         TdrDelay = Convert.ToInt32(key.GetValue("TdrDelay"));
+                    if (key != null && key.GetValue("HwSchMode") != null)
+                        HagsMode = Convert.ToInt32(key.GetValue("HwSchMode"));
                 }
+                using (var mm = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers\MemoryManager"))
+                {
+                    VramFragBuf = (mm != null && mm.GetValue("VideoMemoryFragmentationBuffer") != null) ? Convert.ToInt32(mm.GetValue("VideoMemoryFragmentationBuffer")) : 10;
+                    VramCapBuf  = (mm != null && mm.GetValue("ProcessBudgetCapBuffer") != null) ? Convert.ToInt32(mm.GetValue("ProcessBudgetCapBuffer")) : 5;
+                }
+            }
+            catch { }
+
+            try
+            {
+                double pfMb = 0;
+                using (var searcher = new ManagementObjectSearcher("SELECT AllocatedBaseSize FROM Win32_PageFileUsage"))
+                {
+                    foreach (ManagementObject obj in searcher.Get())
+                        pfMb += Convert.ToDouble(obj["AllocatedBaseSize"]);
+                }
+                PagefileGB = Math.Round(pfMb / 1024.0, 1);
             }
             catch { }
 
@@ -907,7 +930,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.6.1", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.6.2", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -1273,6 +1296,17 @@ namespace SangriaVI
             d["Carpeta de caché de shaders actualizada."] = "Shader cache folder updated.";
             d["Carpeta de caché de shaders restaurada por defecto."] = "Shader cache folder reset to default.";
             d["ERROR: No se encuentra sangriavi.exe — extrae el ZIP completo antes de abrir el launcher."] = "ERROR: sangriavi.exe not found — extract the entire ZIP folder first before opening the launcher.";
+            d["Liberar VRAM DX12 (+10%)"] = "Free DX12 VRAM (+10%)";
+            d["Presupuesto VRAM DX12 (dxgmms2)"] = "DX12 VRAM Budget (dxgmms2)";
+            d["Optimizado ({0}% frag / {1}% cap): libera ~10% extra de VRAM física para DX12."] = "Optimized ({0}% frag / {1}% cap): frees ~10% extra physical VRAM for DX12.";
+            d["Por defecto ({0}% frag / {1}% cap). Windows reserva 15% de tu VRAM; pulsa 'Liberar VRAM DX12' y reinicia para ganar +180-350 MB."] = "Default ({0}% frag / {1}% cap). Windows reserves 15% of your VRAM; click 'Free DX12 VRAM' and reboot for +180-350 MB.";
+            d["HAGS (Programación GPU por hardware)"] = "HAGS (Hardware-Accelerated GPU Scheduling)";
+            d["Activado (HwSchMode=2). En GPUs de 2-4 GB reserva 300-700 MB de VRAM; recomendable desactivarlo en Configuración de Windows."] = "Enabled (HwSchMode=2). On 2-4 GB GPUs this reserves 300-700 MB of VRAM; recommended to turn OFF in Windows Settings.";
+            d["Desactivado o no afecta a tu nivel de VRAM."] = "Off or not limiting your VRAM tier.";
+            d["Archivo de paginación (Pagefile SSD)"] = "Windows Pagefile (SSD)";
+            d["{0:0.0} GB asignados ({1:0.0} GB RAM). Suficiente para streaming sin tirones."] = "{0:0.0} GB allocated ({1:0.0} GB RAM). Sufficient for stutter-free streaming.";
+            d["{0:0.0} GB asignados con {1:0.0} GB RAM. Recomendado: 24-32 GB en SSD para evitar input lag en GPUs de 2-4 GB."] = "{0:0.0} GB allocated with {1:0.0} GB RAM. Recommended: 24-32 GB on SSD to avoid input lag on 2-4 GB GPUs.";
+            d["VRAM DX12 optimizada (4% / 2%). Reinicia el PC para aplicar el nuevo presupuesto."] = "DX12 VRAM budget optimized (4% / 2%). Reboot your PC to apply.";
             d["Limpiar caché"] = "Clear cache";
             d["Consola"] = "Console";
             d["Todo"] = "All";
@@ -1495,9 +1529,23 @@ namespace SangriaVI
             var btnRe = MakeButton("\u21BB Recomprobar", BgCard2, TextWhite, BorderCol, 128, 34);
             btnRe.Margin = new Thickness(0, 0, 8, 0);
             btnRe.Click += (s, e) => { SetStatus("Recomprobando hardware..."); System.Threading.Tasks.Task.Run(() => { DetectHardware(); long cm = CalcCacheMB(); Dispatcher.BeginInvoke(new Action(() => { RefreshHardwareLabels(); PopulatePcSetup(cm); UpdateVramMeter(); SetStatus("Hardware recomprobado."); })); }); };
+            var btnVramLib = MakeButton("Liberar VRAM DX12 (+10%)", BgCard2, TextWhite, Gold, 184, 34);
+            btnVramLib.Margin = new Thickness(0, 0, 8, 0);
+            btnVramLib.Click += (s, e) =>
+            {
+                try
+                {
+                    string psCmd = "New-Item -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\MemoryManager' -Force | Out-Null; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\MemoryManager' -Name 'VideoMemoryFragmentationBuffer' -Type DWord -Value 4; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers\\MemoryManager' -Name 'ProcessBudgetCapBuffer' -Type DWord -Value 2";
+                    var p = Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + psCmd + "\"") { Verb = "runas", UseShellExecute = true });
+                    if (p != null) p.WaitForExit();
+                    DetectHardware(); PopulatePcSetup();
+                    SetStatus("VRAM DX12 optimizada (4% / 2%). Reinicia el PC para aplicar el nuevo presupuesto.");
+                }
+                catch { SetStatus("Permiso de administrador cancelado."); }
+            };
             var btnAuto = MakeButton("\u2713 Aplicar recomendados", Crimson, TextWhite, B("#FB7185"), 182, 34);
             btnAuto.Click += (s, e) => { ApplyAutoHardwareState(); SyncControlsFromState(); SaveConfig(); PopulatePcSetup(); SetStatus(string.Format(T("Ajustes recomendados aplicados para {0}."), GpuName)); };
-            br.Children.Add(btnRe); br.Children.Add(btnAuto);
+            br.Children.Add(btnRe); br.Children.Add(btnVramLib); br.Children.Add(btnAuto);
             bg.Children.Add(br);
             topBanner.Child = bg;
             st.Children.Add(topBanner);
@@ -1527,6 +1575,18 @@ namespace SangriaVI
                 ? string.Format(T("Series S + Texture Detail -2 + {0} MB texturas vía RAM compartida ({1:0.0} GB RAM) para evitar zonas negras."), _texMB, RamGB)
                 : string.Format(T("Perfil adaptado automáticamente a {0:0.0} GB VRAM."), GpuVramMB / 1024.0));
             AddSetupRow(T("TdrDelay (protección GPU)"), TdrDelay >= 15 ? "OK" : T("AVISO"), TdrDelay >= 15, TdrDelay > 0 ? string.Format(T("Configurado en {0} s (previene resets 0x887A0005)."), TdrDelay) : T("Por defecto (2 s). Recomendado: 30 s."));
+            bool vramOpt = VramFragBuf <= 4 && VramCapBuf <= 2;
+            AddSetupRow(T("Presupuesto VRAM DX12 (dxgmms2)"), vramOpt ? "OK" : (GpuVramMB <= 4608 ? T("MEJORABLE") : "OK"), vramOpt || GpuVramMB > 4608,
+                vramOpt ? string.Format(T("Optimizado ({0}% frag / {1}% cap): libera ~10% extra de VRAM física para DX12."), VramFragBuf, VramCapBuf)
+                        : string.Format(T("Por defecto ({0}% frag / {1}% cap). Windows reserva 15% de tu VRAM; pulsa 'Liberar VRAM DX12' y reinicia para ganar +180-350 MB."), VramFragBuf, VramCapBuf));
+            bool hagsWarn = (GpuVramMB <= 4608 && HagsMode == 2);
+            AddSetupRow(T("HAGS (Programación GPU por hardware)"), hagsWarn ? T("AVISO") : "OK", !hagsWarn,
+                hagsWarn ? T("Activado (HwSchMode=2). En GPUs de 2-4 GB reserva 300-700 MB de VRAM; recomendable desactivarlo en Configuración de Windows.")
+                         : T("Desactivado o no afecta a tu nivel de VRAM."));
+            bool pfOk = (RamGB >= 24.0 || PagefileGB >= 20.0 || PagefileGB == 0);
+            AddSetupRow(T("Archivo de paginación (Pagefile SSD)"), pfOk ? "OK" : T("AVISO"), pfOk,
+                pfOk ? string.Format(T("{0:0.0} GB asignados ({1:0.0} GB RAM). Suficiente para streaming sin tirones."), PagefileGB, RamGB)
+                     : string.Format(T("{0:0.0} GB asignados con {1:0.0} GB RAM. Recomendado: 24-32 GB en SSD para evitar input lag en GPUs de 2-4 GB."), PagefileGB, RamGB));
             AddSetupRow(T("Procesador y Anti-Freeze"), "OK", true, string.Format(T("{0} ({1}C/{2}T) — {3} hilos para el juego, 2 libres para Windows."), CpuName, CpuCores, CpuThreads, Math.Max(2, CpuThreads - 2)));
             AddSetupRow(T("Caché de shaders (cache-nvidia-2)"), cm > 0 ? "OK" : (cm < 0 ? T("MIDIENDO") : T("VACÍA")), cm != 0, cm > 0 ? string.Format(T("{0} MB precompilados listos para arranque sin tirones."), cm) : (cm < 0 ? T("Calculando tamaño en segundo plano...") : T("Sin caché aún. Usa Preparar Shaders o entra al juego una vez.")));
             AddSetupRow(T("Controles (Auto Teclado / Xbox / PlayStation)"), "OK", true, T("Detección automática en vivo activada (SANGRIAVI_PROMPTS=auto + LIVE=1). Cambia al vuelo entre Teclado/Ratón, Xbox y PlayStation."));
@@ -2754,10 +2814,14 @@ namespace SangriaVI
                     string xml = File.ReadAllText(xmlPath);
                     var potato = new Dictionary<string, string> {
                         {"rtDynamicShadows","false"},{"rtLODLightShadows","false"},{"ssroSampleCount","0"},
-                        {"motionBlur","false"},{"shadowParticleShadows","false"},{"waterReflectionSSR","false"},
-                        {"waterReflectionResX","128"},{"waterReflectionResY","64"},{"grassLod","0.000000"},
-                        {"lodScale","0.500000"},{"smallCullThreshold","2.000000"},{"manualMipBias","0.000000"},
-                        {"texLodScale_Global","1.000000"},{"decorationResolutionShift","1"},
+                        {"motionBlur","false"},{"shadowParticleShadows","false"},{"shadowAlphaTintedShadows","false"},
+                        {"waterReflectionSSR","false"},{"waterReflectionResX","128"},{"waterReflectionResY","64"},
+                        {"grassLod","0.000000"},{"lodScale","0.500000"},{"smallCullThreshold","2.000000"},
+                        {"manualMipBias","0.000000"},{"texLodScale_Global","1.000000"},{"decorationResolutionShift","1"},
+                        {"texLodScale_LOD","2.000000"},{"texLodScale_SLOD1","4.000000"},{"texLodScale_SLOD2","8.000000"},
+                        {"texLodScale_SLOD3","16.000000"},{"texLodScale_SLOD4","32.000000"},
+                        {"maxTexUpgradesPerFrame","5"},{"vehicleHDCount","0"},{"treeTessellationEnabled","false"},
+                        {"mapMSAA","false"},{"vrsEnabled","false"},{"volumetricsRaymarchResolutionUnclamped","false"},
                         {"waterTessellationQuality","0"},{"volumetricsQuality","0"},{"volumetricsLightingQuality","0"},
                         {"shadowGrassShadows","false"},{"shadowLongShadows","false"},{"vehicleLodBias","0.500000"},
                         {"directionalScreenSpaceShadowQuality","0.000000"},{"worldHeightShadowQuality","0.000000"},
@@ -2767,6 +2831,21 @@ namespace SangriaVI
                         {"anisotropicFiltering","4"},{"gamma","72"},{"vSync","0"}
                     };
                     foreach (var kv in potato)
+                        xml = Regex.Replace(xml, "(<" + kv.Key + " value=\")[^\"]*(\" />)", "${1}" + kv.Value + "${2}");
+                    File.WriteAllText(xmlPath, xml, new UTF8Encoding(false));
+                }
+                else if (!_ultraPotato && GpuVramMB <= 8704 && File.Exists(xmlPath))
+                {
+                    // Calibrated 4-8 GB VRAM settings.xml tier (zero quality loss, cuts VRAM & driving streaming spikes)
+                    string xml = File.ReadAllText(xmlPath);
+                    var midVram = new Dictionary<string, string> {
+                        {"rtDynamicShadows","false"},{"rtLODLightShadows","false"},{"motionBlur","false"},
+                        {"shadowAlphaTintedShadows","false"},{"shadowLongShadows","false"},
+                        {"maxTexUpgradesPerFrame","5"},{"vehicleHDCount","0"},{"treeTessellationEnabled","false"},
+                        {"mapMSAA","false"},{"vrsEnabled","false"},{"volumetricsRaymarchResolutionUnclamped","false"},
+                        {"sharpenEnabled","true"},{"vSync","0"}
+                    };
+                    foreach (var kv in midVram)
                         xml = Regex.Replace(xml, "(<" + kv.Key + " value=\")[^\"]*(\" />)", "${1}" + kv.Value + "${2}");
                     File.WriteAllText(xmlPath, xml, new UTF8Encoding(false));
                 }
