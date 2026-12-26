@@ -2765,6 +2765,11 @@ namespace SangriaVI
             string texBlock = texBlockArr[Math.Max(0, Math.Min(4, _texBlockIdx))];
             if (texBlock != "") env["SANGRIAVI_TEXTURE_BLOCK_MB"] = texBlock;
             env["SANGRIAVI_CARD_ROOM_FOR_TARGETS_MB"] = GpuVramMB <= 2560 ? "0" : (GpuVramMB <= 4608 ? "1024" : (GpuVramMB <= 8704 ? "2048" : "3072"));
+            if (_ultraPotato && GpuVramMB <= 4608)
+            {
+                env["SANGRIAVI_MIP_SKIP"] = "1";
+                env["SANGRIAVI_MIP_SKIP_MIN"] = GpuVramMB <= 2560 ? "1024" : "2048";
+            }
             env["SANGRIAVI_CARD_BUFFERS_MB"] = _bufMB.ToString();
             env["SANGRIAVI_CARD_BUFFERS_MIN_MB"] = "1";
             env["SANGRIAVI_CARD_BUFFERS_MIN_KB"] = "64";
@@ -2801,7 +2806,7 @@ namespace SangriaVI
             env["SANGRIAVI_SKIP_INDIRECT_CLAMP"] = "0";
             env["SANGRIAVI_SKIP_PIPELINES"] = "51e19585b4753814,aaabcd7a8ec90db8,9f3ecb8d133084bf,2a00e6082220d9a5,a64f464c720ebaed";
             if (_shaderQIdx == 0 && _noRT)
-                env["SANGRIAVI_SKIP_SHADER_NAMES"] = "CS_RTDistantShadow,CS_CopyLatestWindFieldForRenderingWithSmooth,CS_InjectGlobalWindYFaces,CS_CopyWindFieldToCpuReadableResource,CS_CloudMultiScatteringCache,CS_VolumetricCloud,CS_CloudDensityField,CS_CloudMap,CS_TransmissionVolumetrics";
+                env["SANGRIAVI_SKIP_SHADER_NAMES"] = "CS_RTDistantShadow,CS_CopyLatestWindFieldForRenderingWithSmooth,CS_InjectGlobalWindYFaces,CS_CopyWindFieldToCpuReadableResource,CS_CloudMultiScatteringCache,CS_VolumetricCloud,CS_CloudDensityField,CS_CloudMap,CS_TransmissionVolumetrics,CS_GatherRaymarchedLocalLightsClassified,CS_DOF2TileClassificationDownsample8x8,CS_ComputeLensParameters";
             env["SANGRIAVI_BARRIER_MERGE"] = "1"; env["SANGRIAVI_FAST_CLAMP"] = "1"; env["SANGRIAVI_BATCH_RING"] = "4";
             env["SANGRIAVI_BATCH_NO_WAIT"] = "1"; env["SANGRIAVI_PIPELINE_WAIT_MS"] = "2000"; env["SANGRIAVI_PIPELINE_PANIC_CATCH"] = "1";
             env["SANGRIAVI_GAME_ACTIONS"] = _modMenu ? "1" : "0"; env["SANGRIAVI_GAME_ACTIONS_WARP"] = _modMenu ? "1" : "0";

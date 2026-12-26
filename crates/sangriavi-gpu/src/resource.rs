@@ -1449,23 +1449,42 @@ fn mip_skip() -> u32 {
 }
 
 #[cfg(windows)]
+fn mip_skip_min_dim() -> u64 {
+    static MIN_DIM: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    *MIN_DIM.get_or_init(|| {
+        std::env::var("SANGRIAVI_MIP_SKIP_MIN")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .filter(|&n| n >= 256)
+            .unwrap_or(512)
+    })
+}
+
+#[cfg(windows)]
 fn mip_skip_for(desc: &ResourceDesc) -> u32 {
     const TEXTURE_2D: u32 = 3;
     let skip = mip_skip();
+    let min_dim = mip_skip_min_dim();
+    let min_mips: u16 = if min_dim >= 1024 { 8 } else { 4 };
     if skip == 0
         || !fills(desc)
         || desc.dimension != TEXTURE_2D
         || desc.depth_or_array_size != 1
         || desc.sample_count > 1
-        || desc.mip_levels < 4
-        || desc.width < 512
-        || desc.height < 512
+        || desc.mip_levels < min_mips
+        || desc.width < min_dim
+        || u64::from(desc.height) < min_dim
     {
         return 0;
     }
-    // On <= 2.5 GiB GPUs with auto mip_skip=1, skip 2 mips on huge >= 2048x2048 streamed
-    // world textures (4K->1K, 2K->512) to push VRAM below the 1.59 GB DXGI budget!
-    let effective = if skip == 1 && desc.width >= 2048 && desc.height >= 2048 && desc.mip_levels >= 6 {
+    // In selective mode (`SANGRIAVI_MIP_SKIP_MIN >= 1024`), restrict strictly to BC1-BC7
+    // block-compressed streamed world textures so uncompressed UI/face/staging targets are untouched.
+    if min_dim >= 1024 && !matches!(desc.format, 70..=84 | 94..=99) {
+        return 0;
+    }
+    // On <= 2.5 GiB GPUs with auto mip_skip=1 (legacy 512px mode), skip 2 mips on >= 2048x2048;
+    // in selective mode (`min_dim >= 1024`), honor exact `skip` (e.g. 1 = 4K->2K, 2K->1K).
+    let effective = if min_dim < 1024 && skip == 1 && desc.width >= 2048 && desc.height >= 2048 && desc.mip_levels >= 6 {
         2
     } else {
         skip

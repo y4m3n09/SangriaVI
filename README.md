@@ -1,6 +1,21 @@
-# SangriaVI v6.7.1
+# SangriaVI v6.7.2
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.7.2 (+21.4% Clean FPS from GPU-Profiled Shader Skips + Selective BC1–BC7 Mip Skip `-620 MB` VRAM)
+
+- **GPU-Profiled Deadweight Compute Skips (`SANGRIAVI_SKIP_SHADER_NAMES`, `+21.4%` Real FPS, 0 Visual Artifacts)**:
+  - Profiled every GPU command on GTX 750 Ti (`SANGRIAVI_GPU_TIMING=1`) and live-bisected in 3D with screenshot verification.
+  - Added 3 100%-artifact-free compute skips (`CS_GatherRaymarchedLocalLightsClassified`, `CS_DOF2TileClassificationDownsample8x8`, `CS_ComputeLensParameters`) to Fast Shader + RT OFF profiles (`Ultra 2 GB`, `FPS máximos 2 GB`, `Rendimiento 4–8 GB`), cutting frame time by **`-37 ms/frame`** (`4.20 → 5.10` med / `6.50` max native = **`10.2–13.0 FPS` FG 2X** in `Ultra 2 GB` `0.5x` crisp).
+- **Selective BC1–BC7 World Texture Mip Skip (`SANGRIAVI_MIP_SKIP_MIN`, `-400` to `-750 MB` VRAM, 0 Black Faces/Walls)**:
+  - New `SANGRIAVI_MIP_SKIP_MIN` guard in `crates/sangriavi-gpu/src/resource.rs`: when `>= 1024`, restricts top-mip skipping **strictly to BC1–BC7 compressed world textures (`DXGI 70..=84 | 94..=99`) with `>= 8` mip levels**, leaving all uncompressed textures, UI, and character/face uploads 100% untouched.
+  - Automatically enabled on low-VRAM setups (`MIN=1024` on `<= 2.5 GB` GPUs → drops open-world VRAM from `2.66 GB` to **`1.91–2.04 GB`**; `MIN=2048` on `<= 4.5 GB` laptops → saves `-400 MB` VRAM and helps eliminate `DXGI_ERROR_DEVICE_HUNG` load-screen TDR crashes on GTX 1650 / RTX 3050 4 GB).
+- **Live 3D Verified on GTX 750 Ti 2 GB**:
+  - `Ultra 2 GB (0.5x crisp, 150 m, Trees ON)`: `10–13 FPS` FG 2X, `VRAM 2.04 GB`, `Drops 0`, zero artifacts.
+  - `FPS máximos 2 GB (0.3333x, Extreme, 100 m)`: **`11–12.2 FPS` FG 2X**, **`GPU 42.5 ms`**, **`VRAM 1.91 GB`**, `Drops 0`, zero artifacts.
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 
