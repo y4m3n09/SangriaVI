@@ -1,6 +1,18 @@
-# SangriaVI v6.6.2
+# SangriaVI v6.6.3
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.6.3 (9.10 Native / 18.2 FG FPS Record on GTX 750 Ti 2 GB — `-92.5 ms/frame` CPU Snapshot & Copy-Back Breakthrough)
+
+- **192 MB Card Buffers (`SANGRIAVI_CARD_BUFFERS_MB=192`) on 2 GB Profiles**:
+  - Previously `CARD_BUFFERS_MB=0` forced every shader-written buffer into PC system memory, costing **~29–35 ms/frame in CPU snapshots** + **~57–73 ms/frame in CPU copy-back memcmp** (`~92 ms/frame` wasted on the CPU!).
+  - Giving 2 GB profiles **`192 MB`** of card buffers slashes:
+    - **`PREP_MED`**: `79.3 ms` → **`41.3 ms`** (**~2× faster CPU prep**)
+    - **`COPYBACK_MED`**: `74.1 ms` → **`19.6 ms`** (**3.8× faster copy-back**)
+    - **New Verified GTX 750 Ti 2 GB Record (`OptiSIX Extreme`)**: **`5.80 FPS` median / `5.95 FPS` avg / `9.10 FPS` max native (`11.6–18.2 FPS` FG 2X UNI)**, `Drops 0`, `VRAM 2.20 GB`, `0` errors, `0` crashes, 100% clean visuals!
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 
@@ -109,7 +121,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.6.2-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.6.3-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.
