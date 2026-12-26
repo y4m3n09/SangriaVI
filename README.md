@@ -1,6 +1,14 @@
-# SangriaVI v6.7.0
+# SangriaVI v6.7.1
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.7.1 (4 GB Laptop TDR Crash Fix + 1-Click `TdrDelay 30s` Button in PC Setup)
+
+- **Fixed 4 GB GPU Load-Screen Crash (`DXGI_ERROR_DEVICE_REMOVED` / `"the gpu device instance has been suspended"`)**: scaled `SANGRIAVI_CARD_ROOM_FOR_TARGETS_MB` cleanly per VRAM tier (`0` on 2 GB, **`1024` on 4 GB** instead of `3072`, `2048` on 6–8 GB, `3072` on 12 GB+) so 4 GB laptops (GTX 1650 / RTX 2050 / RTX 3050 4 GB) don't hit a VRAM/TDR spike right as the 3D world loads.
+- **1-Click `Set TdrDelay 30s` (`Fijar TdrDelay 30s`) Button in `PC Setup`**: sets Windows `TdrDelay=30` & `TdrDdiDelay=30` alongside the 1-click **DX12 VRAM Liberation (+10%)** button to prevent 2-second GPU driver timeouts (`0x887A0005`).
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 
@@ -131,7 +139,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.7.0-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.7.1-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.

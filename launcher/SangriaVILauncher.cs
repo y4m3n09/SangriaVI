@@ -930,7 +930,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.7.0", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.7.1", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -1297,6 +1297,8 @@ namespace SangriaVI
             d["Carpeta de caché de shaders restaurada por defecto."] = "Shader cache folder reset to default.";
             d["ERROR: No se encuentra sangriavi.exe — extrae el ZIP completo antes de abrir el launcher."] = "ERROR: sangriavi.exe not found — extract the entire ZIP folder first before opening the launcher.";
             d["Liberar VRAM DX12 (+10%)"] = "Free DX12 VRAM (+10%)";
+            d["Fijar TdrDelay 30s"] = "Set TdrDelay 30s";
+            d["TdrDelay configurado en 30 s. Reinicia el PC para evitar resets 0x887A0005."] = "TdrDelay set to 30 s. Reboot your PC to prevent 0x887A0005 GPU resets.";
             d["Presupuesto VRAM DX12 (dxgmms2)"] = "DX12 VRAM Budget (dxgmms2)";
             d["Optimizado ({0}% frag / {1}% cap): libera ~10% extra de VRAM física para DX12."] = "Optimized ({0}% frag / {1}% cap): frees ~10% extra physical VRAM for DX12.";
             d["Por defecto ({0}% frag / {1}% cap). Windows reserva 15% de tu VRAM; pulsa 'Liberar VRAM DX12' y reinicia para ganar +180-350 MB."] = "Default ({0}% frag / {1}% cap). Windows reserves 15% of your VRAM; click 'Free DX12 VRAM' and reboot for +180-350 MB.";
@@ -1529,6 +1531,20 @@ namespace SangriaVI
             var btnRe = MakeButton("\u21BB Recomprobar", BgCard2, TextWhite, BorderCol, 128, 34);
             btnRe.Margin = new Thickness(0, 0, 8, 0);
             btnRe.Click += (s, e) => { SetStatus("Recomprobando hardware..."); System.Threading.Tasks.Task.Run(() => { DetectHardware(); long cm = CalcCacheMB(); Dispatcher.BeginInvoke(new Action(() => { RefreshHardwareLabels(); PopulatePcSetup(cm); UpdateVramMeter(); SetStatus("Hardware recomprobado."); })); }); };
+            var btnTdr = MakeButton("Fijar TdrDelay 30s", BgCard2, TextWhite, BorderCol, 146, 34);
+            btnTdr.Margin = new Thickness(0, 0, 8, 0);
+            btnTdr.Click += (s, e) =>
+            {
+                try
+                {
+                    string psCmd = "Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name 'TdrDelay' -Type DWord -Value 30; Set-ItemProperty -Path 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers' -Name 'TdrDdiDelay' -Type DWord -Value 30";
+                    var p = Process.Start(new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -Command \"" + psCmd + "\"") { Verb = "runas", UseShellExecute = true });
+                    if (p != null) p.WaitForExit();
+                    DetectHardware(); PopulatePcSetup();
+                    SetStatus("TdrDelay configurado en 30 s. Reinicia el PC para evitar resets 0x887A0005.");
+                }
+                catch { SetStatus("Permiso de administrador cancelado."); }
+            };
             var btnVramLib = MakeButton("Liberar VRAM DX12 (+10%)", BgCard2, TextWhite, Gold, 184, 34);
             btnVramLib.Margin = new Thickness(0, 0, 8, 0);
             btnVramLib.Click += (s, e) =>
@@ -1545,7 +1561,7 @@ namespace SangriaVI
             };
             var btnAuto = MakeButton("\u2713 Aplicar recomendados", Crimson, TextWhite, B("#FB7185"), 182, 34);
             btnAuto.Click += (s, e) => { ApplyAutoHardwareState(); SyncControlsFromState(); SaveConfig(); PopulatePcSetup(); SetStatus(string.Format(T("Ajustes recomendados aplicados para {0}."), GpuName)); };
-            br.Children.Add(btnRe); br.Children.Add(btnVramLib); br.Children.Add(btnAuto);
+            br.Children.Add(btnRe); br.Children.Add(btnTdr); br.Children.Add(btnVramLib); br.Children.Add(btnAuto);
             bg.Children.Add(br);
             topBanner.Child = bg;
             st.Children.Add(topBanner);
@@ -2748,7 +2764,7 @@ namespace SangriaVI
             string[] texBlockArr = { "", "32", "16", "8", "4" };
             string texBlock = texBlockArr[Math.Max(0, Math.Min(4, _texBlockIdx))];
             if (texBlock != "") env["SANGRIAVI_TEXTURE_BLOCK_MB"] = texBlock;
-            env["SANGRIAVI_CARD_ROOM_FOR_TARGETS_MB"] = GpuVramMB <= 2560 ? "0" : "3072";
+            env["SANGRIAVI_CARD_ROOM_FOR_TARGETS_MB"] = GpuVramMB <= 2560 ? "0" : (GpuVramMB <= 4608 ? "1024" : (GpuVramMB <= 8704 ? "2048" : "3072"));
             env["SANGRIAVI_CARD_BUFFERS_MB"] = _bufMB.ToString();
             env["SANGRIAVI_CARD_BUFFERS_MIN_MB"] = "1";
             env["SANGRIAVI_CARD_BUFFERS_MIN_KB"] = "64";
