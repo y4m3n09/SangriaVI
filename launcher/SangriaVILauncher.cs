@@ -58,6 +58,8 @@ namespace SangriaVI
         private readonly string _cfgPath;
         private readonly string _f1File;
         private string _gameExe = @"D:\GTA6_CYBERLEEK\GTA6.Xbox.v1.0.2.1-CYBERLEEK\game_scarlett_master.exe";
+        private string _cacheDir = ""; // Empty = default %LOCALAPPDATA%\SangriaVI\cache-nvidia-2
+        private TextBlock _txtCacheDirPath;
 
         // Settings state
         private int _consoleIdx = 0;    // 0=Series S, 1=Series X
@@ -680,7 +682,7 @@ namespace SangriaVI
 
         private long CalcCacheMB()
         {
-            string cacheDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"SangriaVI\cache-nvidia-2");
+            string cacheDir = GetCacheDir();
             if (!Directory.Exists(cacheDir)) return 0;
             try
             {
@@ -813,7 +815,7 @@ namespace SangriaVI
             else if (GpuVramMB <= 4608)
             {
                 // 4 GB VRAM (GTX 1650 / 1050 Ti / Quadro M2200 / RX 560): 720p 0.6667 + OptiSIX Balanced
-                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 3; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 0;
+                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 0;
                 _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 384; _amb = 1.4; _sharpen = 0.85;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true;
                 _softFgMode = IsRTX ? 0 : 1; _shadowRateIdx = 0; _ambientRateIdx = 0;
@@ -822,8 +824,8 @@ namespace SangriaVI
             }
             else if (GpuVramMB <= 8704)
             {
-                // 6-8 GB VRAM (RTX 2060 / 3050 / 4050 / 4060 / GTX 1060 / RX 6600): 900p-1080p + OptiSIX Balanced
-                _consoleIdx = 0; _resIdx = 1; _scaleIdx = 3; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 1;
+                // 6-8 GB VRAM (RTX 2060 / 2070 / 3050 / 4050 / 4060 / GTX 1060 / RX 6600): 900p-1080p + OptiSIX Balanced
+                _consoleIdx = 0; _resIdx = 1; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 1;
                 _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 512; _amb = 1.2; _sharpen = 0.80;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true;
                 _softFgMode = 0; _shadowRateIdx = 0; _ambientRateIdx = 0;
@@ -833,7 +835,7 @@ namespace SangriaVI
             else
             {
                 // 12 GB+ VRAM (RTX 3060 12G / 4070+ / RX 6800+): 1080p Native 1.0 + Stock engine
-                _consoleIdx = GpuVramMB >= 11500 ? 1 : 0; _resIdx = 2; _scaleIdx = 4; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 2;
+                _consoleIdx = GpuVramMB >= 11500 ? 1 : 0; _resIdx = 2; _scaleIdx = 4; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 2;
                 _texMB = 3072; _bufMB = 768; _amb = 1.0; _sharpen = 0.70;
                 _noBary = IsLegacyGpu; _noRT = !IsRTX; _fastMath = false; _ultraPotato = false; _framePacing = true;
                 _softFgMode = 0; _shadowRateIdx = 0; _ambientRateIdx = 0;
@@ -905,7 +907,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.6.0", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.6.1", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -1264,7 +1266,13 @@ namespace SangriaVI
             d["Compila VS/PS, Compute Wave32 y Mesh Compute contra tu driver D3D12."] = "Compiles VS/PS, Wave32 Compute and Mesh Compute against your D3D12 driver.";
             d["Compilar PSOs"] = "Compile PSOs";
             d["Limpiar caché de shaders"] = "Clear shader cache";
-            d["Borra %LOCALAPPDATA%\\SangriaVI\\cache-nvidia-2 para forzar recompilación limpia."] = "Deletes %LOCALAPPDATA%\\SangriaVI\\cache-nvidia-2 to force a clean recompile.";
+            d["Borra la carpeta de caché de shaders activa para forzar recompilación limpia."] = "Deletes the active shader cache folder to force a clean recompile.";
+            d["Carpeta de caché de shaders (SANGRIAVI_CACHE_DIR)"] = "Shader cache folder (SANGRIAVI_CACHE_DIR)";
+            d["Cambiar carpeta"] = "Change folder";
+            d["Por defecto"] = "Default";
+            d["Carpeta de caché de shaders actualizada."] = "Shader cache folder updated.";
+            d["Carpeta de caché de shaders restaurada por defecto."] = "Shader cache folder reset to default.";
+            d["ERROR: No se encuentra sangriavi.exe — extrae el ZIP completo antes de abrir el launcher."] = "ERROR: sangriavi.exe not found — extract the entire ZIP folder first before opening the launcher.";
             d["Limpiar caché"] = "Clear cache";
             d["Consola"] = "Console";
             d["Todo"] = "All";
@@ -1973,12 +1981,48 @@ namespace SangriaVI
             jobsCard.Child = jg;
             st.Children.Add(jobsCard);
 
+            var cacheCard = MakeCard();
+            var cg = new Grid();
+            var cs = new StackPanel { Margin = new Thickness(0, 0, 260, 0) };
+            cs.Children.Add(new TextBlock { Text = "Carpeta de caché de shaders (SANGRIAVI_CACHE_DIR)", FontSize = 13.5, FontWeight = FontWeights.SemiBold, Foreground = TextWhite });
+            _txtCacheDirPath = new TextBlock { Text = GetCacheDir(), FontSize = 11.5, FontFamily = new FontFamily("Consolas"), Foreground = TextMuted, Margin = new Thickness(0, 4, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis };
+            cs.Children.Add(_txtCacheDirPath);
+            cg.Children.Add(cs);
+            var cBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+            var btnPickCache = MakeButton("Cambiar carpeta", Crimson, TextWhite, B("#FB7185"), 136, 32);
+            btnPickCache.Margin = new Thickness(0, 0, 6, 0);
+            btnPickCache.Click += (s, e) =>
+            {
+                using (var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = T("Carpeta de caché de shaders (SANGRIAVI_CACHE_DIR)"), SelectedPath = Directory.Exists(GetCacheDir()) ? GetCacheDir() : _root })
+                {
+                    if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK && !string.IsNullOrWhiteSpace(dlg.SelectedPath))
+                    {
+                        _cacheDir = dlg.SelectedPath.Trim();
+                        _txtCacheDirPath.Text = GetCacheDir();
+                        SaveConfig();
+                        SetStatus("Carpeta de caché de shaders actualizada.");
+                    }
+                }
+            };
+            var btnResetCache = MakeButton("Por defecto", BgCard2, TextWhite, BorderCol, 102, 32);
+            btnResetCache.Click += (s, e) =>
+            {
+                _cacheDir = "";
+                _txtCacheDirPath.Text = GetCacheDir();
+                SaveConfig();
+                SetStatus("Carpeta de caché de shaders restaurada por defecto.");
+            };
+            cBtns.Children.Add(btnPickCache); cBtns.Children.Add(btnResetCache);
+            cg.Children.Add(cBtns);
+            cacheCard.Child = cg;
+            st.Children.Add(cacheCard);
+
             st.Children.Add(MakeToolCard("Precompilar caché de shaders (sangriavi warm)", "Calienta los shaders antes de jugar para eliminar tirones.", "Precompilar", Crimson, () => RunCompilerTool("warm")));
             st.Children.Add(MakeToolCard("Auditar 100% DXIL de todo GTA VI (26.599 contenedores)", "Traduce y valida cada shader del juego contra dxil.dll en paralelo.", "Validar 100%", BgCard2, () => RunCompilerTool("dxil")));
             st.Children.Add(MakeToolCard("Compilar 100% PSOs reales en tu GPU (FL 11_0 + Mesh Compute)", "Compila VS/PS, Compute Wave32 y Mesh Compute contra tu driver D3D12.", "Compilar PSOs", BgCard2, () => RunCompilerTool("pso")));
-            st.Children.Add(MakeToolCard("Limpiar caché de shaders", "Borra %LOCALAPPDATA%\\SangriaVI\\cache-nvidia-2 para forzar recompilación limpia.", "Limpiar caché", B("#2A151B"), () =>
+            st.Children.Add(MakeToolCard("Limpiar caché de shaders", "Borra la carpeta de caché de shaders activa para forzar recompilación limpia.", "Limpiar caché", B("#2A151B"), () =>
             {
-                string cd = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"SangriaVI\cache-nvidia-2");
+                string cd = GetCacheDir();
                 if (Directory.Exists(cd))
                 {
                     foreach (var f in Directory.GetFiles(cd, "*", SearchOption.AllDirectories)) try { File.Delete(f); } catch { }
@@ -2371,8 +2415,12 @@ namespace SangriaVI
                 _optisixIdx = 3; _noMainShadows = true; _noTrees = true; _noGrass = true; _customRpf = true; _popDensityIdx = 5; _viewDistIdx = 7;
                 var envExt = BuildLaunchEnv(out cliArgs);
                 check("Env: OptiSIX Extreme + Granular + RPF9", envExt["SANGRIAVI_OPTISIX"] == "extreme" && envExt["SANGRIAVI_NO_MAIN_SHADOWS"] == "1" && envExt["SANGRIAVI_NO_TREES"] == "1" && envExt["SANGRIAVI_NO_GRASS"] == "1" && envExt["SANGRIAVI_CUSTOM_RPF"] == "1" && envExt["SANGRIAVI_POP_DENSITY"] == "10" && envExt["SANGRIAVI_VIEW_DIST"] == "7" && envExt["SANGRIAVI_SWEEP_PRESSURE_MS"] == "4000" && envExt["SANGRIAVI_JOIN_PARTS"] == "16", "EXTREME+RPF9+POP10+VD7+SWEEP4000+JP16 OK");
+                _cacheDir = @"E:\CustomSangriaCache";
+                var envCache = BuildLaunchEnv(out cliArgs);
+                check("Env: Custom Shader Cache Folder", envCache["SANGRIAVI_CACHE_DIR"] == @"E:\CustomSangriaCache", envCache["SANGRIAVI_CACHE_DIR"]);
+                _cacheDir = "";
                 ApplyPreset(0);
-                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 0, "Ultra 2 GB v6.5.0 restored");
+                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 0, "Ultra 2 GB v6.6.1 restored");
 
                 // 8. Language selector (Español / English)
                 SetLanguage(1);
@@ -2418,10 +2466,26 @@ namespace SangriaVI
             _txtVramTop.Foreground = col; _barVramTop.Foreground = col;
         }
 
+        private string GetCacheDir()
+        {
+            if (!string.IsNullOrWhiteSpace(_cacheDir)) return _cacheDir.Trim();
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"SangriaVI\cache-nvidia-2");
+        }
+
+        private bool HasDlssDll()
+        {
+            string bin = GetSangriaExe();
+            string dir = Path.GetDirectoryName(bin);
+            if (!string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, "nvngx_dlss.dll"))) return true;
+            return File.Exists(Path.Combine(_root, "nvngx_dlss.dll"));
+        }
+
         private string GetSangriaExe()
         {
             string play = Path.Combine(_root, @"target\play\sangriavi.exe");
             if (File.Exists(play)) return play;
+            string beside = Path.Combine(_root, "sangriavi.exe");
+            if (File.Exists(beside)) return beside;
             return Path.Combine(_root, @"target\diag\sangriavi.exe");
         }
 
@@ -2441,15 +2505,16 @@ namespace SangriaVI
         private void RunCompilerTool(string mode)
         {
             string bin = GetSangriaExe();
-            if (!File.Exists(bin)) { SetStatus("ERROR: No se encuentra sangriavi.exe"); return; }
+            if (!File.Exists(bin)) { SetStatus("ERROR: No se encuentra sangriavi.exe — extrae el ZIP completo antes de abrir el launcher."); return; }
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            string cacheDir = GetCacheDir();
             string gameDir = Path.GetDirectoryName(_gameExe);
             string dumpDir = Directory.Exists(@"D:\sangriavi-shader-dump") ? @"D:\sangriavi-shader-dump" : gameDir;
             string cmd;
             if (mode == "warm")
                 // With Fast Math off, do NOT set SANGRIAVI_FAST_MATH here either, so warm fills the same
                 // unset-key cache (8711b4ea563b9830) that the game will use.
-                cmd = string.Format("$env:SANGRIAVI_DATA_DIR='{0}\\SangriaVI\\data'; $env:SANGRIAVI_CACHE_DIR='{0}\\SangriaVI\\cache-nvidia-2'; $env:SANGRIAVI_NO_BARYCENTRICS='{1}'; {4}$env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{2}' warm --jobs {3}", local, _noBary ? "1" : "0", bin, _compileJobs, _fastMath ? "$env:SANGRIAVI_FAST_MATH='1'; " : "");
+                cmd = string.Format("$env:SANGRIAVI_DATA_DIR='{0}\\SangriaVI\\data'; $env:SANGRIAVI_CACHE_DIR='{5}'; $env:SANGRIAVI_NO_BARYCENTRICS='{1}'; {4}$env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{2}' warm --jobs {3}", local, _noBary ? "1" : "0", bin, _compileJobs, _fastMath ? "$env:SANGRIAVI_FAST_MATH='1'; " : "", cacheDir);
             else if (mode == "dxil")
                 cmd = string.Format("$env:SANGRIAVI_NO_BARYCENTRICS='1'; $env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{0}' translate --validate --jobs {1} '{2}'", bin, _compileJobs, gameDir);
             else
@@ -2571,7 +2636,7 @@ namespace SangriaVI
             cliArgs = string.Format("run \"{0}\" --console {1} --execute", _gameExe, _consoleIdx == 0 ? "series-s" : "series-x");
             var env = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             env["SANGRIAVI_DATA_DIR"] = Path.Combine(local, @"SangriaVI\data");
-            env["SANGRIAVI_CACHE_DIR"] = Path.Combine(local, @"SangriaVI\cache-nvidia-2");
+            env["SANGRIAVI_CACHE_DIR"] = GetCacheDir();
             env["SANGRIAVI_PANEL"] = _showPanel ? "1" : "0";
             env["SANGRIAVI_MENU"] = _showMenu ? "1" : "0";
             string[] prArr = { "auto", "keyboard", "xbox", "playstation" };
@@ -2677,7 +2742,7 @@ namespace SangriaVI
             if (_gameRunning) { SetStatus("SangriaVI ya está en ejecución."); return; }
             if (!File.Exists(_gameExe)) { SetStatus(string.Format(T("ERROR: No se encuentra {0}"), _gameExe)); return; }
             string bin = GetSangriaExe();
-            if (!File.Exists(bin)) { SetStatus("ERROR: No se encuentra sangriavi.exe"); return; }
+            if (!File.Exists(bin)) { SetStatus("ERROR: No se encuentra sangriavi.exe — extrae el ZIP completo antes de abrir el launcher."); return; }
             SaveConfig();
 
             try
@@ -2787,6 +2852,7 @@ namespace SangriaVI
             {
                 var sb = new StringBuilder();
                 sb.AppendLine("exe=" + _gameExe);
+                sb.AppendLine("cacheDir=" + _cacheDir);
                 sb.AppendLine("console=" + _consoleIdx); sb.AppendLine("res=" + _resIdx);
                 sb.AppendLine("scale=" + _scaleIdx); sb.AppendLine("upscaler=" + _upscalerIdx);
                 sb.AppendLine("shaderQ=" + _shaderQIdx); sb.AppendLine("shadowRate=" + _shadowRateIdx); sb.AppendLine("ambientRate=" + _ambientRateIdx); sb.AppendLine("optisix=" + _optisixIdx); sb.AppendLine("viewDist=" + _viewDistIdx); sb.AppendLine("popDensity=" + _popDensityIdx); sb.AppendLine("noMainShadows=" + _noMainShadows); sb.AppendLine("noTrees=" + _noTrees); sb.AppendLine("noGrass=" + _noGrass); sb.AppendLine("customRpf=" + _customRpf);
@@ -2823,6 +2889,7 @@ namespace SangriaVI
                     switch (k)
                     {
                         case "exe": if (!string.IsNullOrEmpty(v)) _gameExe = v; break;
+                        case "cacheDir": _cacheDir = v ?? ""; break;
                         case "console": int.TryParse(v, out _consoleIdx); break;
                         case "res": int.TryParse(v, out _resIdx); break;
                         case "scale": int.TryParse(v, out _scaleIdx); break;

@@ -1,6 +1,15 @@
-# SangriaVI v6.6.0
+# SangriaVI v6.6.1
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.6.1 (Custom Shader Cache Folder + Smarter Exe Detection + Safe RTX Upscaler Default)
+
+- **Custom Shader Cache Folder (`SANGRIAVI_CACHE_DIR`)**: pick any drive/folder for the shader cache directly inside **Compiler / Compilador → Shader cache folder** (persisted in `sangriavi-launcher.ini` as `cacheDir=` and applied to both gameplay and **Preparar Shaders / warm**). Ideal for PCs with limited space on `C:`.
+- **Smarter `sangriavi.exe` Detection & Clear ZIP Extraction Hint**: checks `target\play\sangriavi.exe`, `sangriavi.exe` beside the launcher, and `target\diag\sangriavi.exe`, with a clear ES/EN prompt if the user launched the `.exe` from inside the ZIP without extracting first.
+- **Safe RTX Default Upscaler**: defaults to `stretch` unless `nvngx_dlss.dll` is present beside `sangriavi.exe`, preventing unnecessary DLSS init attempts on RTX 20/30/40 setups without the SDK DLL.
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 
@@ -89,7 +98,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.6.0-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.6.1-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.
