@@ -750,6 +750,13 @@ namespace SangriaVI
                 catch { }
             }
 
+            if (GpuVendor != "NVIDIA")
+            {
+                if (Regex.IsMatch(GpuName, @"AMD|Radeon|RX\s*\d", RegexOptions.IgnoreCase)) GpuVendor = "AMD";
+                else if (Regex.IsMatch(GpuName, @"Intel|Arc|UHD|Iris", RegexOptions.IgnoreCase)) GpuVendor = "Intel";
+                else if (Regex.IsMatch(GpuName, @"NVIDIA|GeForce|GTX|RTX|Quadro", RegexOptions.IgnoreCase)) GpuVendor = "NVIDIA";
+            }
+
             IsRTX = GpuName.IndexOf("RTX", StringComparison.OrdinalIgnoreCase) >= 0;
             IsLegacyGpu = Regex.IsMatch(GpuName, @"GTX\s*(6|7|8|9|10)\d\d|GT\s*(7|10)\d\d|MX\d", RegexOptions.IgnoreCase) || GpuVramMB <= 3072;
 
@@ -2586,15 +2593,16 @@ namespace SangriaVI
             string cacheDir = GetCacheDir();
             string gameDir = Path.GetDirectoryName(_gameExe);
             string dumpDir = Directory.Exists(@"D:\sangriavi-shader-dump") ? @"D:\sangriavi-shader-dump" : gameDir;
+            string maxWave = GpuVendor == "AMD" ? "64" : "32";
             string cmd;
             if (mode == "warm")
                 // With Fast Math off, do NOT set SANGRIAVI_FAST_MATH here either, so warm fills the same
-                // unset-key cache (8711b4ea563b9830) that the game will use.
-                cmd = string.Format("$env:SANGRIAVI_DATA_DIR='{0}\\SangriaVI\\data'; $env:SANGRIAVI_CACHE_DIR='{5}'; $env:SANGRIAVI_NO_BARYCENTRICS='{1}'; {4}$env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{2}' warm --jobs {3}", local, _noBary ? "1" : "0", bin, _compileJobs, _fastMath ? "$env:SANGRIAVI_FAST_MATH='1'; " : "", cacheDir);
+                // unset-key cache that the game will use. Match GPU wave width (64 on AMD, 32 on NVIDIA).
+                cmd = string.Format("$env:SANGRIAVI_DATA_DIR='{0}\\SangriaVI\\data'; $env:SANGRIAVI_CACHE_DIR='{5}'; $env:SANGRIAVI_NO_BARYCENTRICS='{1}'; {4}$env:SANGRIAVI_HOST_MAX_WAVE='{6}'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{2}' warm --jobs {3}", local, _noBary ? "1" : "0", bin, _compileJobs, _fastMath ? "$env:SANGRIAVI_FAST_MATH='1'; " : "", cacheDir, maxWave);
             else if (mode == "dxil")
-                cmd = string.Format("$env:SANGRIAVI_NO_BARYCENTRICS='1'; $env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{0}' translate --validate --jobs {1} '{2}'", bin, _compileJobs, gameDir);
+                cmd = string.Format("$env:SANGRIAVI_NO_BARYCENTRICS='1'; $env:SANGRIAVI_HOST_MAX_WAVE='{3}'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{0}' translate --validate --jobs {1} '{2}'", bin, _compileJobs, gameDir, maxWave);
             else
-                cmd = string.Format("$env:SANGRIAVI_NO_BARYCENTRICS='1'; $env:SANGRIAVI_HOST_MAX_WAVE='32'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{0}' translate --validate --pipelines --jobs {1} '{2}'", bin, _compileJobs, dumpDir);
+                cmd = string.Format("$env:SANGRIAVI_NO_BARYCENTRICS='1'; $env:SANGRIAVI_HOST_MAX_WAVE='{3}'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{0}' translate --validate --pipelines --jobs {1} '{2}'", bin, _compileJobs, dumpDir, maxWave);
             Process.Start("powershell.exe", "-NoExit -ExecutionPolicy Bypass -Command \"" + cmd + "\"");
             SetStatus(string.Format(T("Compilador Turbo ({0}) iniciado en {1} hilos."), mode, _compileJobs));
         }
@@ -2791,7 +2799,8 @@ namespace SangriaVI
             env["SANGRIAVI_AMBIENT_TRUE_DEPTH"] = "1"; env["SANGRIAVI_AMBIENT_AIR"] = "0.5"; env["SANGRIAVI_AMBIENT_ALPHA"] = "4";
             env["SANGRIAVI_REFLECT_MOST"] = "0.5"; env["SANGRIAVI_STATIC_SAMPLERS_LINEAR"] = "PS_Composite";
             env["SANGRIAVI_DYNAMIC_SLOTS"] = "524288";
-            env["SANGRIAVI_PAIRED_FOR"] = "ae0deeafe219c15c,407eca669212d400,18d957e62926ed3e,5e3dd99e0f067aee,57f1b81de55c2842,02384a60fda6f2d0,339d476c267c03c7,39998898c90889b2,c042a10ed3428758,c85cb6bc1cd8e2ad,c80d02ddc38ef279,be6ce5d849d51127,922e1d0ee1e19a85,1f1fbd86759b3da2,0ffd3b911e35e7d0,71883e40620a567a,3c9d23fa83d63d43,4031c6c05fa7ec48,bc76c37f9fa3672b,0a5ecfee6b79e13b,d3e5b737ea7cc150,55d2bce91ec9abcc,f8f712930c606707,40bc5fd052acfdf4,294e7cdd91ebd1f1,b7953a05b189dfc1,a53a7977fe762268,be14e72d86362031,0a5d4f9047b3dce4,8dd8d739047fe557,12b0005a30bc18a9,2620618869072a85,eb9a057a81d18c42,89ed0b981f99573c,b2711644ca5566cc,0903802745985664,ce2378e5e8711aad,136986812880cead,3c196d81eca7ff15,acf14a70f37fb012,f79824724d8e2daf,f0aa2b1e79275992,c4183d3cbee28e8e,2e92491c2ae5472b";
+            if (GpuVendor != "AMD")
+                env["SANGRIAVI_PAIRED_FOR"] = "ae0deeafe219c15c,407eca669212d400,18d957e62926ed3e,5e3dd99e0f067aee,57f1b81de55c2842,02384a60fda6f2d0,339d476c267c03c7,39998898c90889b2,c042a10ed3428758,c85cb6bc1cd8e2ad,c80d02ddc38ef279,be6ce5d849d51127,922e1d0ee1e19a85,1f1fbd86759b3da2,0ffd3b911e35e7d0,71883e40620a567a,3c9d23fa83d63d43,4031c6c05fa7ec48,bc76c37f9fa3672b,0a5ecfee6b79e13b,d3e5b737ea7cc150,55d2bce91ec9abcc,f8f712930c606707,40bc5fd052acfdf4,294e7cdd91ebd1f1,b7953a05b189dfc1,a53a7977fe762268,be14e72d86362031,0a5d4f9047b3dce4,8dd8d739047fe557,12b0005a30bc18a9,2620618869072a85,eb9a057a81d18c42,89ed0b981f99573c,b2711644ca5566cc,0903802745985664,ce2378e5e8711aad,136986812880cead,3c196d81eca7ff15,acf14a70f37fb012,f79824724d8e2daf,f0aa2b1e79275992,c4183d3cbee28e8e,2e92491c2ae5472b";
             env["SANGRIAVI_SHOW_AFTER"] = "1"; env["SANGRIAVI_MESH_BUFFERS"] = "2"; env["SANGRIAVI_MAX_MESH_DRAWS"] = "0";
             env["SANGRIAVI_SIM_MAX_STEP_MS"] = "125"; env["SANGRIAVI_WINDOW_KB"] = "256"; env["SANGRIAVI_WINDOW_TAILS"] = "1";
             env["SANGRIAVI_BATCH_WAIT_SOURCES"] = "1"; env["SANGRIAVI_WIDE_MERGE"] = "1"; env["SANGRIAVI_SHARPEN"] = _sharpen.ToString("0.00", CultureInfo.InvariantCulture);

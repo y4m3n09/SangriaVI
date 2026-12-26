@@ -1,6 +1,17 @@
-# SangriaVI v6.7.2
+# SangriaVI v6.7.3
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.7.3 (AMD RX 580 / Radeon Wave64 Black-World Hotfix)
+
+- **Fixed Black World (HUD-Only) on AMD Radeon GPUs (RX 580 / Polaris / RDNA)**:
+  - Properly detects `GpuVendor = "AMD"` / `"Intel"` in the WMI fallback (`DetectHardware`).
+  - **Preparar Shaders (`warm`) now uses `SANGRIAVI_HOST_MAX_WAVE=64` on AMD GPUs** instead of hardcoded `32`, so the warmed shader/pipeline cache matches AMD's native Wave64 runtime key.
+  - **Disabled NVIDIA-only `SANGRIAVI_PAIRED_FOR` Wave32 paired-lane overrides on AMD GPUs**, preventing black-world / broken lighting on native Wave64 cards.
+- Includes all `v6.7.2` gains (`+21.4%` clean FPS from GPU-profiled shader skips + `-400` to `-750 MB` VRAM selective BC1–BC7 mip skip + 4 GB laptop TDR fixes).
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 
