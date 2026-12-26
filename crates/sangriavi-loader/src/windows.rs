@@ -129,6 +129,9 @@ pub fn load(prepared: &PreparedImage, dir: &Path) -> Result<LoadedImage> {
         if optisix_applied > 0 {
             tracing::info!(applied = optisix_applied, "OptiSIX patches active ({})", crate::optisix::OPTISIX_ENV);
         }
+        // SangriaVI: in-memory 0x6F8 RAGE 9 Engine Graphical Tweaks hook (GPL-3.0-or-later, after Darner/Hustler).
+        // SAFETY: just mapped, and no title code has run.
+        let _ = unsafe { crate::engine_tweaks::install(loaded.base(), &prepared.original_hash) };
     }
     tracing::info!(
         base = format_args!("{:#x}", loaded.base()),

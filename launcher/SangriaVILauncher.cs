@@ -844,9 +844,9 @@ namespace SangriaVI
             }
             else if (GpuVramMB <= 4608)
             {
-                // 4 GB VRAM (GTX 1650 / 1050 Ti / Quadro M2200 / RX 560): 720p 0.6667 + OptiSIX Balanced
+                // 4 GB VRAM (GTX 1650 / 1050 Ti / RTX 3050 4GB / RX 560): 720p 0.6667 + OptiSIX Balanced + low VRAM
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 0;
-                _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 384; _amb = 1.4; _sharpen = 0.85;
+                _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 128; _amb = 1.4; _sharpen = 0.85;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true;
                 _softFgMode = IsRTX ? 0 : 1; _shadowRateIdx = 0; _ambientRateIdx = 0;
                 _optisixIdx = 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
@@ -856,7 +856,7 @@ namespace SangriaVI
             {
                 // 6-8 GB VRAM (RTX 2060 / 2070 / 3050 / 4050 / 4060 / GTX 1060 / RX 6600): 900p-1080p + OptiSIX Balanced
                 _consoleIdx = 0; _resIdx = 1; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 1;
-                _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 512; _amb = 1.2; _sharpen = 0.80;
+                _texMB = RamGB >= 16.0 ? 3072 : 2048; _bufMB = 512; _amb = 1.2; _sharpen = 0.80;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true;
                 _softFgMode = 0; _shadowRateIdx = 0; _ambientRateIdx = 0;
                 _optisixIdx = 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
@@ -866,7 +866,7 @@ namespace SangriaVI
             {
                 // 12 GB+ VRAM (RTX 3060 12G / 4070+ / RX 6800+): 1080p Native 1.0 + Stock engine
                 _consoleIdx = GpuVramMB >= 11500 ? 1 : 0; _resIdx = 2; _scaleIdx = 4; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 2;
-                _texMB = 3072; _bufMB = 768; _amb = 1.0; _sharpen = 0.70;
+                _texMB = 4096; _bufMB = 768; _amb = 1.0; _sharpen = 0.70;
                 _noBary = IsLegacyGpu; _noRT = !IsRTX; _fastMath = false; _ultraPotato = false; _framePacing = true;
                 _softFgMode = 0; _shadowRateIdx = 0; _ambientRateIdx = 0;
                 _optisixIdx = 0; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
@@ -2273,8 +2273,8 @@ namespace SangriaVI
             else if (idx == 2)
             {
                 // Rendimiento (4-8 GB): 720p/900p @ 0.6667 + OptiSIX Balanced (shadows ON, clean quality)
-                _consoleIdx = 0; _resIdx = GpuVramMB >= 6000 ? 1 : 0; _scaleIdx = 3; _upscalerIdx = IsRTX ? 1 : 0; _shaderQIdx = 1;
-                _texMB = RamGB >= 16 ? 2048 : 1536; _bufMB = 384; _amb = 1.4; _sharpen = 0.85;
+                _consoleIdx = 0; _resIdx = GpuVramMB >= 6000 ? 1 : 0; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = GpuVramMB <= 4608 ? 0 : 1;
+                _texMB = GpuVramMB >= 6000 ? (RamGB >= 16 ? 3072 : 2048) : (RamGB >= 16 ? 2048 : 1536); _bufMB = GpuVramMB <= 4608 ? 128 : 384; _amb = 1.4; _sharpen = 0.85;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _softFgMode = IsRTX ? 0 : 1; _shadowRateIdx = 0; _ambientRateIdx = 0;
                 _optisixIdx = 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false;
@@ -2772,12 +2772,14 @@ namespace SangriaVI
             string[] texBlockArr = { "", "32", "16", "8", "4" };
             string texBlock = texBlockArr[Math.Max(0, Math.Min(4, _texBlockIdx))];
             if (texBlock != "") env["SANGRIAVI_TEXTURE_BLOCK_MB"] = texBlock;
-            env["SANGRIAVI_CARD_ROOM_FOR_TARGETS_MB"] = GpuVramMB <= 2560 ? "0" : (GpuVramMB <= 4608 ? "1024" : (GpuVramMB <= 8704 ? "2048" : "3072"));
-            if (_ultraPotato && GpuVramMB <= 4608)
+            env["SANGRIAVI_CARD_ROOM_FOR_TARGETS_MB"] = GpuVramMB <= 2560 ? "0" : (GpuVramMB <= 4608 ? "512" : (GpuVramMB <= 8704 ? "2048" : "3072"));
+            if ((_ultraPotato || _optisixIdx != 0) && GpuVramMB <= 4608)
             {
                 env["SANGRIAVI_MIP_SKIP"] = "1";
-                env["SANGRIAVI_MIP_SKIP_MIN"] = GpuVramMB <= 2560 ? "1024" : "2048";
+                env["SANGRIAVI_MIP_SKIP_MIN"] = "1024";
             }
+            if (_optisixIdx != 0 || _ultraPotato)
+                env["SANGRIAVI_ENGINE_TWEAKS"] = (_ultraPotato && GpuVramMB <= 2560) ? "ultra_low" : "low";
             env["SANGRIAVI_CARD_BUFFERS_MB"] = _bufMB.ToString();
             env["SANGRIAVI_CARD_BUFFERS_MIN_MB"] = "1";
             env["SANGRIAVI_CARD_BUFFERS_MIN_KB"] = "64";
@@ -2813,7 +2815,9 @@ namespace SangriaVI
             env["SANGRIAVI_MAP_THREADS"] = mapT.ToString(); env["SANGRIAVI_REMAP_BOOST"] = "0"; env["SANGRIAVI_REMAP_SPANS"] = "1";
             env["SANGRIAVI_UNGUARD_RUNS"] = "1"; env["SANGRIAVI_QUICK_FIND"] = "1"; env["SANGRIAVI_HEAP_RECHECK_EVERY"] = "8192";
             env["SANGRIAVI_SKIP_INDIRECT_CLAMP"] = "0";
-            env["SANGRIAVI_SKIP_PIPELINES"] = "51e19585b4753814,aaabcd7a8ec90db8,9f3ecb8d133084bf,2a00e6082220d9a5,a64f464c720ebaed";
+            env["SANGRIAVI_SKIP_PIPELINES"] = _noRT
+                ? "51e19585b4753814,aaabcd7a8ec90db8,9f3ecb8d133084bf,2a00e6082220d9a5,a64f464c720ebaed,5dc3b25986622949,6f225b641c5b0708,a1b20bc47e3c9597,e8c962358d862e3f,17829ac71aab4e8d,afeea48bbb9913ad,02384a60fda6f2d0,731a39171b568298,34992f2b65a789a5"
+                : "51e19585b4753814,aaabcd7a8ec90db8,9f3ecb8d133084bf,2a00e6082220d9a5,a64f464c720ebaed";
             if (_shaderQIdx == 0 && _noRT)
                 env["SANGRIAVI_SKIP_SHADER_NAMES"] = "CS_RTDistantShadow,CS_CopyLatestWindFieldForRenderingWithSmooth,CS_InjectGlobalWindYFaces,CS_CopyWindFieldToCpuReadableResource,CS_CloudMultiScatteringCache,CS_VolumetricCloud,CS_CloudDensityField,CS_CloudMap,CS_TransmissionVolumetrics,CS_GatherRaymarchedLocalLightsClassified,CS_DOF2TileClassificationDownsample8x8,CS_ComputeLensParameters";
             env["SANGRIAVI_BARRIER_MERGE"] = "1"; env["SANGRIAVI_FAST_CLAMP"] = "1"; env["SANGRIAVI_BATCH_RING"] = "4";

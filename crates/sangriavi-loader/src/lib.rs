@@ -32,6 +32,9 @@ mod vipatch;
 // SangriaVI: native draw-call & graphics patches after OptiJuegos/OptiSIX (MIT License).
 #[cfg(windows)]
 mod optisix;
+// SangriaVI: in-memory 0x6F8 RAGE 9 Engine Graphical Tweaks hook (after Darner/Hustler, GPL-3.0-or-later).
+#[cfg(windows)]
+mod engine_tweaks;
 // SangriaVI: where the title's own cheat system is, and the once-a-frame hook the trainer menu's game actions
 // run through (`SANGRIAVI_GAME_ACTIONS=1`); docs/mod-menu.md.
 pub mod game_actions;

@@ -1,6 +1,19 @@
-# SangriaVI v6.7.3
+# SangriaVI v6.8.0
 
-**SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+**SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX + RAGE 9 `0x6F8` Engine Graphical Tweaks**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.8.0 (In-Memory RAGE 9 `0x6F8` Engine Graphical Tweaks `-26.5%` GPU Time + 4 GB / 8 GB VRAM Profile Fixes)
+
+- **In-Memory RAGE 9 `0x6F8` Engine Graphical Tweaks (`crates/sangriavi-loader/src/engine_tweaks.rs`, GPL-3.0-or-later — credited to [TrustNo1/Darner](https://git.gtahub.st/TrustNo1/Darner) & Hustler)**:
+  - Hooks `frame_settings_mgr_apply` (`0x1D7_0C40`) directly in memory to lower 35+ (`low`, 4–8 GB) to 53+ (`ultra_low`, 2 GB) hidden RAGE 9 graphics, volumetric raymarch, lighting, GI, reflection, hair simulation/GPU budget, water sim, POM, and streaming settings **before the engine schedules passes** — keeping SSS and water SSR intact so skin and water never turn black.
+  - Combined with Darner's verified RT-off `light.rs` shader skips (`CS_DefragHeap`, shimmering air, glass resolve, distant RT shadows, water light), cuts **pure GPU time by `-26.5%` (`97.4 ms → 71.6 ms`)** on GTX 750 Ti 2 GB in open world (`Ultra 2 GB` `0.5x` crisp: **`10–11 FPS` FG 2X**, `VRAM 2.03–2.04 GB`, `CPU 63 ms`, `Drops 0`, zero artifacts).
+- **4 GB Laptop & 6–8 GB+ VRAM Profile Fixes**:
+  - **4 GB GPUs** (RTX 3050 Ti / GTX 1650 4 GB): lowered `CARD_ROOM_FOR_TARGETS_MB` to `512 MB`, `bufMB` to `128 MB`, enabled `SANGRIAVI_MIP_SKIP_MIN=1024` (`-620 MB` VRAM) + `SANGRIAVI_ENGINE_TWEAKS=low` to eliminate VRAM-spike crashes on 4 GB laptops.
+  - **6–8 GB & 12 GB+ GPUs**: raised texture budgets to **`3072 MB`** (6–8 GB) and **`4096 MB`** (12 GB+) so mid/high-VRAM GPUs don't throttle or swap textures unnecessarily.
+- Includes `v6.7.3` AMD Radeon Wave64 fix, `v6.7.2` GPU-profiled compute skips + selective BC1–BC7 mip skip, 1-click DX12 VRAM Liberation & `TdrDelay 30s`, and full F4 Mod Menu (`9/9` vehicles).
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 
