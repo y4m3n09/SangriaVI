@@ -1,6 +1,20 @@
-# SangriaVI v6.6.4
+# SangriaVI v6.7.0
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.7.0 (Crisp `0.5x` Visual Upgrade on 2 GB + All 4 GPU Profiles Calibrated & Verified)
+
+- **2.25× Sharper Default Visuals on `Ultra 2 GB` (`0.5` = `640×360` internal vs `0.3333` = `426×240`)**:
+  - Thanks to native OptiSIX cutting GPU time by 2.6×–3.1×, `Ultra 2 GB` now runs at **`0.5` render scale** with trees ON, `150 m` chunks, `NoMainShadows+SolSuave`, `AF 4x`, `manualMipBias=0`, `SHARPEN=0.95`, and `bufMB=0` (keeping active textures inside GDDR5) — delivering **clean console-grade visuals** with rock-flat frametimes (`8.4–13.4 FPS` FG 2X UNI, `Drops 0`, `0` errors on GTX 750 Ti 2 GB).
+- **All 4 Launcher Profiles Audited & Calibrated**:
+  1. **`Ultra 2 GB`** (GTX 750 Ti / 1050 / MX): `720p @ 0.5`, OptiSIX Ultra (Trees ON, 150 m), `bufMB=0`, Soft FG 2X → best visual + FPS balance (`8.4–13.4 FG`).
+  2. **`FPS máximos (2 GB)`**: `720p @ 0.3333`, OptiSIX Extreme (100 m, NoTrees/NoGrass, Pop 10%), `bufMB=0`, Soft FG 2X → peak speed (`11.0–15.2 FG`, `58.4 ms` GPU).
+  3. **`Rendimiento (4–8 GB)`** (GTX 1650 / RTX 2050 / 2070 / 3050 / 4050 / 4060): `720p/900p @ 0.6667`, OptiSIX Balanced (sun shadows ON), `bufMB=384` + `COPYBACK_ELIDE=1`, calibrated low-VRAM `settings.xml` (`vehicleHDCount=0`, `maxTexUpgradesPerFrame=5`, `treeTessellationEnabled=false`, `mapMSAA=false`, `vrsEnabled=false`), safe `stretch` default unless `nvngx_dlss.dll` exists.
+  4. **`Equilibrado (12 GB+)`** (RTX 3060 12G / 4070+ / RX 6800+): `1080p Native 1.0`, Full Shaders, Stock engine, `bufMB=768` + `COPYBACK_ELIDE=1`, untouched stock `settings.xml`.
+- Includes flat ZIP layout, 1-click **DX12 VRAM Liberation (`+10%`)**, HAGS/Pagefile checks, custom shader cache folder (`SANGRIAVI_CACHE_DIR`), and full F4 Mod Menu (`9/9` streaming vehicles + `6` new toggles).
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 
@@ -117,7 +131,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.6.4-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.7.0-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.

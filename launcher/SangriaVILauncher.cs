@@ -185,7 +185,7 @@ namespace SangriaVI
             ApplyAutoHardwareState();
             LoadConfig();
 
-            Title = "SANGRIAVI v6.6 — Launcher";
+            Title = "SANGRIAVI v6.7 — Launcher";
             try
             {
                 string exeSelf = System.Reflection.Assembly.GetExecutingAssembly().Location;
@@ -826,8 +826,8 @@ namespace SangriaVI
         {
             if (GpuVramMB <= 2560)
             {
-                // 2 GB VRAM (GTX 750 Ti / 1050 / MX): 0.3333 + crisp AF 4x/MipBias 0/Sharpen 0.95 + OptiSIX Ultra (LOD 25%, 150m, NoMainShadows+SoftSun)
-                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
+                // 2 GB VRAM (GTX 750 Ti / 1050 / MX): 720p @ 0.5 (640x360 — 2.25x sharper!) + crisp AF 4x/MipBias 0/Sharpen 0.95 + OptiSIX Ultra (Trees ON, 150m, NoMainShadows+SoftSun)
+                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 1; _upscalerIdx = 0; _shaderQIdx = 0;
                 _texMB = RamGB >= 16.0 ? 2048 : 512;
                 _bufMB = 0; _amb = 1.4; _sharpen = 0.95;
                 _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _framePacing = true; _tearing = true;
@@ -880,7 +880,7 @@ namespace SangriaVI
             var titleBar = new Grid { Background = BgWindow };
             var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
             titleLeft.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Crimson, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.6", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
+            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.7", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
             titleBar.Children.Add(titleLeft);
 
             var captionBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
@@ -930,7 +930,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.6.4", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.7.0", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -2229,13 +2229,13 @@ namespace SangriaVI
             _activePreset = idx;
             if (idx == 0)
             {
-                // Ultra 2 GB (Best Balance): 720p @ 0.3333 + crisp AF 4x/MipBias 0/Sharpen 0.95 + OptiSIX Ultra (bufMB=0 keeps textures in GDDR5!)
-                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
+                // Ultra 2 GB (Best Quality + FPS Balance): 720p @ 0.5 (640x360, 2.25x sharper!) + AF 4x + OptiSIX Ultra (Trees ON, 150m, bufMB=0)
+                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 1; _upscalerIdx = 0; _shaderQIdx = 0;
                 _texMB = RamGB >= 16 ? 2048 : 512; _bufMB = 0; _amb = 1.4; _sharpen = 0.95;
                 _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1;
                 _optisixIdx = 2; _viewDistIdx = 6; _popDensityIdx = 4; _noMainShadows = true; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false;
-                SetStatus(string.Format(T("Perfil Ultra 2 GB aplicado ({0} MB texturas · AF 4x + OptiSIX Ultra 150m + Sol suave + FG 2x)."), _texMB));
+                SetStatus(string.Format(T("Perfil Ultra 2 GB aplicado ({0} MB texturas · 0.5x nítido + OptiSIX Ultra 150m + Sol suave + FG 2x)."), _texMB));
             }
             else if (idx == 1)
             {
@@ -2461,7 +2461,7 @@ namespace SangriaVI
                 SyncControlsFromState();
                 SaveConfig();
                 var envB = BuildLaunchEnv(out cliArgs);
-                check("Env: Ultra 2GB Series S + 720p + 0.3333 + Stretch", cliArgs.Contains("--console series-s") && envB["SANGRIAVI_OUTPUT_S"] == "1280x720" && envB["SANGRIAVI_RENDER_SCALE"] == "0.3333" && envB["SANGRIAVI_UPSCALE"] == "stretch", "Ultra 2GB 0.3333 + AF4x CLI/Env OK");
+                check("Env: Ultra 2GB Series S + 720p + 0.5 + Stretch", cliArgs.Contains("--console series-s") && envB["SANGRIAVI_OUTPUT_S"] == "1280x720" && envB["SANGRIAVI_RENDER_SCALE"] == "0.5" && envB["SANGRIAVI_UPSCALE"] == "stretch", "Ultra 2GB 0.5 + AF4x CLI/Env OK");
                 check("Env: Fast Shaders + Ambient + ModMenu + ViceBeach", envB.ContainsKey("SANGRIAVI_SKIP_SHADER_NAMES") && envB["SANGRIAVI_AMBIENT"] == "1.4" && envB["SANGRIAVI_AMBIENT_FLOOR"] == "1.9" && envB["SANGRIAVI_GAME_ACTIONS"] == "1" && envB["SANGRIAVI_VICE_CITY"] == "1080.0,-1500.0,6.0" && envB["SANGRIAVI_PIPELINE_WAIT_MS"] == "2000" && envB["SANGRIAVI_SHARPEN"] == "0.95", "FastShaders/ModMenu/ViceBeach OK");
                 check("Env: SoftFG 1 + ShadowRate 2 + AmbientRate 2 + FastMath unset + MeshBuf 2 + Prompts Auto Live", envB["SANGRIAVI_SOFT_FG"] == "1" && envB["SANGRIAVI_SHADOW_RATE"] == "2" && envB["SANGRIAVI_AMBIENT_RATE"] == "2" && !envB.ContainsKey("SANGRIAVI_FAST_MATH") && envB["SANGRIAVI_MESH_BUFFERS"] == "2" && envB["SANGRIAVI_PROMPTS"] == "auto" && envB["SANGRIAVI_PROMPTS_LIVE"] == "1", "SOFT_FG=1 SHADOW_RATE=2 AMBIENT_RATE=2 FAST_MATH unset MESH_BUFFERS=2 PROMPTS=auto+LIVE");
                 _fastMath = true;
@@ -2480,7 +2480,7 @@ namespace SangriaVI
                 check("Env: Custom Shader Cache Folder", envCache["SANGRIAVI_CACHE_DIR"] == @"E:\CustomSangriaCache", envCache["SANGRIAVI_CACHE_DIR"]);
                 _cacheDir = "";
                 ApplyPreset(0);
-                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 0, "Ultra 2 GB v6.6.1 restored");
+                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.7.0 restored (0.5x crisp)");
 
                 // 8. Language selector (Español / English)
                 SetLanguage(1);
