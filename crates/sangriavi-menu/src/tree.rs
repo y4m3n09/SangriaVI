@@ -134,7 +134,7 @@ pub fn pages() -> Vec<Page> {
             ),
             toggle("player.fast_run", "Fast run", "Run faster."),
             toggle("player.fast_swim", "Fast swim", "Swim faster."),
-            toggle("player.super_jump", "Super jump", "Jump far higher."),
+            action("player.super_jump", "Super jump (+8 m)", "Launch the player 8 metres into the air."),
             toggle(
                 "player.invisible",
                 "Invisible",
@@ -173,7 +173,7 @@ pub fn pages() -> Vec<Page> {
                 "Indestructible",
                 "The current vehicle takes no damage.",
             ),
-            toggle("vehicle.boost", "Speed boost", "Faster acceleration."),
+            action("vehicle.boost", "Speed boost (+45 m/s)", "Apply an instant forward speed boost."),
             toggle(
                 "vehicle.seatbelt",
                 "Seatbelt",
@@ -194,35 +194,15 @@ pub fn pages() -> Vec<Page> {
     pages[SPAWN] = Page {
         title: "Spawn vehicle",
         items: vec![
-            action(
-                "spawn.sports",
-                "Sports car",
-                "A sports car beside the player.",
-            ),
-            action("spawn.super", "Super car", "A super car beside the player."),
-            action(
-                "spawn.muscle",
-                "Muscle car",
-                "A muscle car beside the player.",
-            ),
-            action("spawn.suv", "SUV", "An SUV beside the player."),
-            action(
-                "spawn.offroad",
-                "Off-road",
-                "An off-road vehicle beside the player.",
-            ),
-            action(
-                "spawn.bike",
-                "Motorcycle",
-                "A motorcycle beside the player.",
-            ),
-            action("spawn.boat", "Boat", "A boat, on water."),
-            action(
-                "spawn.heli",
-                "Helicopter",
-                "A helicopter beside the player.",
-            ),
-            action("spawn.plane", "Plane", "A small plane beside the player."),
+            action("spawn.sports", "Sports (Banshee)", "Spawn a Banshee sports car."),
+            action("spawn.super", "Super (Emerus)", "Spawn an Emerus supercar."),
+            action("spawn.muscle", "Muscle (Gauntlet Hellfire)", "Spawn a Gauntlet Hellfire muscle car."),
+            action("spawn.suv", "SUV (Baller ST-D)", "Spawn a Baller ST-D SUV."),
+            action("spawn.offroad", "Off-road (Mesa)", "Spawn a Mesa off-road 4x4."),
+            action("spawn.bike", "Motorcycle (Carbon RS)", "Spawn a Carbon RS motorcycle."),
+            action("spawn.boat", "Boat (Airgator)", "Spawn an Airgator airboat."),
+            action("spawn.heli", "Helicopter (Buzzard)", "Spawn a Buzzard helicopter."),
+            action("spawn.plane", "Plane (Dodo)", "Spawn a Dodo seaplane."),
         ],
     };
     pages[WEAPONS] = Page {

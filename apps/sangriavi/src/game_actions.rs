@@ -82,9 +82,13 @@ pub enum Request {
     VehicleFlip,
     VehicleGod(bool),
     VehicleBoost,
+    Seatbelt(bool),
+    InfiniteAmmo(bool),
     NoReload(bool),
     RemoveWeapons,
     MoonGravity(bool),
+    NoPolice(bool),
+    StrongWind(bool),
     Blackout(bool),
     /// The player's ped set at a place by the title's own teleport: SET_ENTITY_COORDS on PLAYER_PED_ID's reference.
     Teleport { to: [f32; 3] },
@@ -134,8 +138,14 @@ static STAMINA: AtomicBool = AtomicBool::new(false);
 static INVISIBLE: AtomicBool = AtomicBool::new(false);
 static NO_RAGDOLL: AtomicBool = AtomicBool::new(false);
 static VEH_GOD: AtomicBool = AtomicBool::new(false);
+static SEATBELT: AtomicBool = AtomicBool::new(false);
+static INF_AMMO: AtomicBool = AtomicBool::new(false);
 static NO_RELOAD: AtomicBool = AtomicBool::new(false);
 static MOON_GRAVITY: AtomicBool = AtomicBool::new(false);
+static NO_TRAFFIC: AtomicBool = AtomicBool::new(false);
+static NO_PEDS: AtomicBool = AtomicBool::new(false);
+static NO_POLICE: AtomicBool = AtomicBool::new(false);
+static STRONG_WIND: AtomicBool = AtomicBool::new(false);
 static BLACKOUT: AtomicBool = AtomicBool::new(false);
 /// Whether the natives that give the player's place in the world were found; that place, and the update it was read
 /// at (on the title's thread, every [`WORLD_EVERY`] updates: the menu's thread may not call a native).
@@ -146,6 +156,8 @@ const WORLD_EVERY: u64 = 15;
 static CLOCK_SYNC: AtomicBool = AtomicBool::new(false);
 /// The position a warp holds, and for how many more frames.
 static WARP: Mutex<Option<([f32; 3], u32)>> = Mutex::new(None);
+/// Pending vehicle spawn retry while the model finishes streaming in: `(model_key, next_frame, retries_left)`.
+static PENDING_SPAWN: Mutex<Option<(u64, u64, u8)>> = Mutex::new(None);
 /// The deferred call copies four bytes of this; what they are does not matter.
 static TICKET: AtomicU64 = AtomicU64::new(0);
 
@@ -239,6 +251,20 @@ const REMOVE_ALL_PED_AMMO: u64 = 0x1434_4DEB_E47C_3F21;
 const HIDE_PED_WEAPONS: u64 = 0x21C3_9C13_0333_7791;
 const SET_PED_GRAVITY: u64 = 0x4952_69F5_600B_B849;
 const DISABLE_FAR_ARTIFICIAL_LIGHTS: u64 = 0x953D_8116_32D7_B1D0;
+// Streaming model & gameplay natives (verified 1.0.2.1 via 0x000NULL/vicehook MIT):
+const IS_MODEL_VALID: u64 = 0xF848_F103_C6D3_7271;
+const REQUEST_MODEL: u64 = 0x9DB9_03CF_05D7_01C5;
+const HAS_MODEL_LOADED: u64 = 0x622A_2E49_ED7C_4747;
+const SET_PED_CONFIG_FLAG: u64 = 0x40BE_3B9C_E6EC_01B3;
+const SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE: u64 = 0xE4B8_83B7_859A_CA96;
+const VI_SET_PED_INFINITE_AMMO_ALL_WEAPONS: u64 = 0xB974_9640_0434_A90C;
+const SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME: u64 = 0x03D8_4ECC_9F9C_8B14;
+const SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME: u64 = 0x6F1E_15F3_E06E_2BBB;
+const SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME: u64 = 0xC729_E2B5_0120_5689;
+const SET_PED_DENSITY_MULTIPLIER_THIS_FRAME: u64 = 0x20E1_0293_D13A_DD21;
+const SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME: u64 = 0x5E3F_C767_85AA_9EBC;
+const SET_CREATE_RANDOM_COPS: u64 = 0xFDB2_AC92_EFD1_974D;
+const SET_WIND_SPEED: u64 = 0x23FB_5660_2FF3_D27D;
 
 /// The most argument slots a native call passes.
 const NATIVE_SLOTS: usize = 32;
@@ -693,12 +719,24 @@ impl Game {
             Request::Spawn(key) => {
                 self.ped().ok_or("no player")?;
                 let spawn = self.spawn_function()?;
-                let call: unsafe extern "win64" fn(u64) =
-                    // SAFETY: the function the title's vehicle cheats call, taken from their code.
-                    unsafe { std::mem::transmute(spawn) };
-                // SAFETY: what the title's vehicle cheats do on this thread: the spawn with a model's key.
-                unsafe { call(key) };
-                Ok(format!("vehicle {key:#018x} spawned directly via (+{:#x})", spawn - self.base))
+                let valid = unsafe { self.native(IS_MODEL_VALID, &[key]) }
+                    .map(|r| (r[0] & 0xFF) != 0)
+                    .unwrap_or(true);
+                let loaded = unsafe { self.native(HAS_MODEL_LOADED, &[key]) }
+                    .map(|r| (r[0] & 0xFF) != 0)
+                    .unwrap_or(false);
+                if loaded {
+                    let call: unsafe extern "win64" fn(u64) = unsafe { std::mem::transmute(spawn) };
+                    unsafe { call(key) };
+                    *PENDING_SPAWN.lock().unwrap_or_else(|e| e.into_inner()) = None;
+                    Ok(format!("vehicle {key:#018x} already loaded -> spawned via (+{:#x})", spawn - self.base))
+                } else {
+                    let _ = unsafe { self.native(REQUEST_MODEL, &[key, 0]) };
+                    *PENDING_SPAWN.lock().unwrap_or_else(|e| e.into_inner()) = Some((key, frame + 4, 45));
+                    Ok(format!(
+                        "vehicle {key:#018x} REQUEST_MODEL sent (valid={valid}); waiting for HAS_MODEL_LOADED"
+                    ))
+                }
             }
             Request::God(on) => {
                 GOD.store(on, Ordering::Relaxed);
@@ -765,6 +803,20 @@ impl Game {
                 unsafe { self.native(SET_VEHICLE_FORWARD_SPEED, &[veh[0], veh[1], u64::from(45.0f32.to_bits()), 0]) }?;
                 Ok("vehicle speed boost applied".into())
             }
+            Request::Seatbelt(on) => {
+                let me = unsafe { self.native(PLAYER_PED_ID, &[]) }?;
+                if me[0] == 0 { return Err("no player reference".into()); }
+                // Flag 32 = PED_FLAG_CAN_FLY_THRU_WINDSCREEN
+                let _ = unsafe { self.native(SET_PED_CONFIG_FLAG, &[me[0], me[1], 32, u64::from(!on)]) };
+                let _ = unsafe { self.native(SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE, &[me[0], me[1], u64::from(on)]) };
+                Ok(format!("seatbelt {}", if on { "on" } else { "off" }))
+            }
+            Request::InfiniteAmmo(on) => {
+                let me = unsafe { self.native(PLAYER_PED_ID, &[]) }?;
+                if me[0] == 0 { return Err("no player reference".into()); }
+                unsafe { self.native(VI_SET_PED_INFINITE_AMMO_ALL_WEAPONS, &[me[0], me[1], u64::from(on)]) }?;
+                Ok(format!("infinite ammo {}", if on { "on" } else { "off" }))
+            }
             Request::NoReload(on) => {
                 let me = unsafe { self.native(PLAYER_PED_ID, &[]) }?;
                 if me[0] == 0 { return Err("no player reference".into()); }
@@ -783,6 +835,15 @@ impl Game {
                 if me[0] == 0 { return Err("no player reference".into()); }
                 unsafe { self.native(SET_PED_GRAVITY, &[me[0], me[1], u64::from(!on)]) }?;
                 Ok(format!("moon gravity {}", if on { "on" } else { "off" }))
+            }
+            Request::NoPolice(on) => {
+                unsafe { self.native(SET_CREATE_RANDOM_COPS, &[u64::from(!on)]) }?;
+                Ok(format!("no random police {}", if on { "on" } else { "off" }))
+            }
+            Request::StrongWind(on) => {
+                let spd = if on { 12.0f32 } else { 0.0f32 };
+                unsafe { self.native(SET_WIND_SPEED, &[u64::from(spd.to_bits())]) }?;
+                Ok(format!("strong wind {}", if on { "on" } else { "off" }))
             }
             Request::Blackout(on) => {
                 unsafe { self.native(DISABLE_FAR_ARTIFICIAL_LIGHTS, &[u64::from(on)]) }?;
@@ -1004,6 +1065,23 @@ impl Game {
         if STAMINA.load(Ordering::Relaxed) && frame % 30 == 0 {
             let _ = unsafe { self.perform(&Request::Stamina, frame) };
         }
+        if NO_RAGDOLL.load(Ordering::Relaxed) && frame % 60 == 0 {
+            let _ = unsafe { self.perform(&Request::NoRagdoll(true), frame) };
+        }
+        if INVISIBLE.load(Ordering::Relaxed) && frame % 60 == 0 {
+            let _ = unsafe { self.perform(&Request::Invisible(true), frame) };
+        }
+        if NO_TRAFFIC.load(Ordering::Relaxed) {
+            let zero = u64::from(0.0f32.to_bits());
+            let _ = unsafe { self.native(SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME, &[zero]) };
+            let _ = unsafe { self.native(SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME, &[zero]) };
+            let _ = unsafe { self.native(SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME, &[zero]) };
+        }
+        if NO_PEDS.load(Ordering::Relaxed) {
+            let zero = u64::from(0.0f32.to_bits());
+            let _ = unsafe { self.native(SET_PED_DENSITY_MULTIPLIER_THIS_FRAME, &[zero]) };
+            let _ = unsafe { self.native(SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME, &[zero]) };
+        }
         if CLOCK_SYNC.load(Ordering::Relaxed) && self.sites.has(CLOCK_SITES) {
             let (hour, minute, second) = local_time();
             if self.clock().is_some_and(|(h, m, _)| (h, m) != (hour, minute)) {
@@ -1011,6 +1089,31 @@ impl Game {
                 let _ = unsafe { self.perform(&Request::Time { hour, minute, second }, frame) };
             }
         }
+        let mut pending = PENDING_SPAWN.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((key, at_frame, left)) = *pending {
+            if frame >= at_frame {
+                let loaded = unsafe { self.native(HAS_MODEL_LOADED, &[key]) }
+                    .map(|r| (r[0] & 0xFF) != 0)
+                    .unwrap_or(false);
+                if loaded {
+                    if let (Some(_), Ok(spawn)) = (self.ped(), self.spawn_function()) {
+                        let call: unsafe extern "win64" fn(u64) = unsafe { std::mem::transmute(spawn) };
+                        unsafe { call(key) };
+                        log(&format!("update {frame}: vehicle {key:#018x} HAS_MODEL_LOADED=true -> spawned!"));
+                    }
+                    *pending = None;
+                } else if left <= 1 {
+                    log(&format!("update {frame}: vehicle {key:#018x} did not finish streaming in time"));
+                    *pending = None;
+                } else {
+                    if left % 10 == 0 {
+                        let _ = unsafe { self.native(REQUEST_MODEL, &[key, 0]) };
+                    }
+                    *pending = Some((key, frame + 4, left - 1));
+                }
+            }
+        }
+        drop(pending);
         let mut warp = WARP.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((to, left)) = *warp {
             let mut bytes = [0u8; 12];
@@ -1039,9 +1142,17 @@ fn work_waits(frame: u64) -> bool {
     let asked = QUEUE.try_lock().is_ok_and(|q| !q.is_empty());
     asked
         || SAMPLE.load(Ordering::Relaxed)
+        || NO_TRAFFIC.load(Ordering::Relaxed)
+        || NO_PEDS.load(Ordering::Relaxed)
         || WARP.try_lock().is_ok_and(|w| w.is_some())
+        || PENDING_SPAWN.try_lock().is_ok_and(|p| p.is_some_and(|(_, at, _)| frame >= at))
         // What is kept up is looked at twice a second or so.
-        || (frame.is_multiple_of(30) && (NEVER_WANTED.load(Ordering::Relaxed) || CLOCK_SYNC.load(Ordering::Relaxed)))
+        || (frame.is_multiple_of(30)
+            && (NEVER_WANTED.load(Ordering::Relaxed)
+                || CLOCK_SYNC.load(Ordering::Relaxed)
+                || STAMINA.load(Ordering::Relaxed)))
+        || (frame.is_multiple_of(60)
+            && (NO_RAGDOLL.load(Ordering::Relaxed) || INVISIBLE.load(Ordering::Relaxed)))
         || (GOD.load(Ordering::Relaxed) && frame >= GOD_AT.load(Ordering::Relaxed) + GOD_EVERY)
         || (WORLD_ON.load(Ordering::Relaxed) && frame >= WORLD_AT.load(Ordering::Relaxed) + WORLD_EVERY)
 }
@@ -1173,10 +1284,16 @@ fn available(id: &str) -> Option<Result<(), String>> {
         "vehicle.flip" => game.ready(&[], true).and_then(|()| [PLAYER_PED_ID, GET_VEHICLE_PED_IS_IN, SET_VEHICLE_ON_GROUND_PROPERLY].iter().all(|&h| game.natives.find(h).is_some()).then_some(()).ok_or_else(|| "Native not found.".into())),
         "vehicle.god" => game.ready(&[], true).and_then(|()| [PLAYER_PED_ID, GET_VEHICLE_PED_IS_IN, SET_ENTITY_INVINCIBLE].iter().all(|&h| game.natives.find(h).is_some()).then_some(()).ok_or_else(|| "Native not found.".into())),
         "vehicle.boost" => game.ready(&[], true).and_then(|()| [PLAYER_PED_ID, GET_VEHICLE_PED_IS_IN, SET_VEHICLE_FORWARD_SPEED].iter().all(|&h| game.natives.find(h).is_some()).then_some(()).ok_or_else(|| "Native not found.".into())),
+        "vehicle.seatbelt" => game.ready(&[], true).and_then(|()| [PLAYER_PED_ID, SET_PED_CONFIG_FLAG].iter().all(|&h| game.natives.find(h).is_some()).then_some(()).ok_or_else(|| "Native not found.".into())),
+        "weapons.infinite_ammo" => game.ready(&[], true).and_then(|()| [PLAYER_PED_ID, VI_SET_PED_INFINITE_AMMO_ALL_WEAPONS].iter().all(|&h| game.natives.find(h).is_some()).then_some(()).ok_or_else(|| "Native not found.".into())),
         "weapons.no_reload" => game.ready(&[], true).and_then(|()| [PLAYER_PED_ID, SET_PED_INFINITE_AMMO_CLIP].iter().all(|&h| game.natives.find(h).is_some()).then_some(()).ok_or_else(|| "Native not found.".into())),
         "weapons.remove" => game.ready(&[], true).and_then(|()| [PLAYER_PED_ID, REMOVE_ALL_PED_AMMO].iter().all(|&h| game.natives.find(h).is_some()).then_some(()).ok_or_else(|| "Native not found.".into())),
         "world.moon_gravity" => game.ready(&[], true).and_then(|()| [PLAYER_PED_ID, SET_PED_GRAVITY].iter().all(|&h| game.natives.find(h).is_some()).then_some(()).ok_or_else(|| "Native not found.".into())),
+        "world.no_traffic" => game.ready(&[], false).and_then(|()| game.natives.find(SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME).is_some().then_some(()).ok_or_else(|| "Native not found.".into())),
+        "world.no_peds" => game.ready(&[], false).and_then(|()| game.natives.find(SET_PED_DENSITY_MULTIPLIER_THIS_FRAME).is_some().then_some(()).ok_or_else(|| "Native not found.".into())),
+        "world.no_police" => game.ready(&[], false).and_then(|()| game.natives.find(SET_CREATE_RANDOM_COPS).is_some().then_some(()).ok_or_else(|| "Native not found.".into())),
         "world.blackout" => game.ready(&[], false).and_then(|()| game.natives.find(DISABLE_FAR_ARTIFICIAL_LIGHTS).is_some().then_some(()).ok_or_else(|| "Native not found.".into())),
+        "weather.wind" => game.ready(&[], false).and_then(|()| game.natives.find(SET_WIND_SPEED).is_some().then_some(()).ok_or_else(|| "Native not found.".into())),
         id if SPAWNS.contains(&id) => game.ready(CHEAT_SITES, true),
         "player.wanted" | "player.clear_wanted" | "player.never_wanted" => game.ready(WANTED_SITES, true),
         "time.hour" | "time.forward" | "time.back" | "time.system" => game.ready(CLOCK_SITES, false),
@@ -1202,9 +1319,15 @@ fn value(id: &str) -> Option<Value> {
         "player.invisible" => Value::Bool(INVISIBLE.load(Ordering::Relaxed)),
         "player.no_ragdoll" => Value::Bool(NO_RAGDOLL.load(Ordering::Relaxed)),
         "vehicle.god" => Value::Bool(VEH_GOD.load(Ordering::Relaxed)),
+        "vehicle.seatbelt" => Value::Bool(SEATBELT.load(Ordering::Relaxed)),
+        "weapons.infinite_ammo" => Value::Bool(INF_AMMO.load(Ordering::Relaxed)),
         "weapons.no_reload" => Value::Bool(NO_RELOAD.load(Ordering::Relaxed)),
         "world.moon_gravity" => Value::Bool(MOON_GRAVITY.load(Ordering::Relaxed)),
+        "world.no_traffic" => Value::Bool(NO_TRAFFIC.load(Ordering::Relaxed)),
+        "world.no_peds" => Value::Bool(NO_PEDS.load(Ordering::Relaxed)),
+        "world.no_police" => Value::Bool(NO_POLICE.load(Ordering::Relaxed)),
         "world.blackout" => Value::Bool(BLACKOUT.load(Ordering::Relaxed)),
+        "weather.wind" => Value::Bool(STRONG_WIND.load(Ordering::Relaxed)),
         "time.hour" => Value::Number(f64::from(game.clock().map_or(0, |(hour, _, _)| hour))),
         "time.paused" => {
             let paused = game.at(Site::ClockPaused).and_then(|at| mem::read_vec(at, 1));
@@ -1238,26 +1361,28 @@ fn apply(id: &str, value: Value) -> Option<Result<Option<String>, String>> {
             Request::Cheat(0),
             "Asked the title for its built-in weapons cheat (0).".into(),
         ),
-        ("player.super_jump", Value::Bool(on)) => {
-            if on {
-                asked(Request::Lift(8.0), "Super jump: lifted player +8 m.".into())
-            } else {
-                Ok(Some("Super jump ready (toggle ON to jump +8 m).".into()))
-            }
-        }
+        ("player.super_jump", _) => asked(Request::Lift(8.0), "Super jump: lifted player +8 m.".into()),
         (id, _) if SPAWNS.contains(&id) => {
-            let number = CHEAT_VEHICLES + SPAWNS.iter().position(|s| *s == id).unwrap_or(0) as u32;
-            if let Some(key) = game.vehicle_cheat_key(number) {
-                asked(
-                    Request::Spawn(key),
-                    format!("Spawning vehicle directly (model {key:#018x}, bypasses mission cheat lock)."),
-                )
-            } else {
-                asked(
-                    Request::Cheat(number),
-                    format!("Asked the title for its vehicle cheat {number}."),
-                )
-            }
+            // Verified 100%-valid GTA VI 1.0.2.1 vehicle model names (from Kerosene data/vehicles.txt):
+            // the title's built-in cheat table slots 7..15 contain 7 cut/invalid models (valid=false),
+            // so we spawn real verified models directly via REQUEST_MODEL -> HAS_MODEL_LOADED -> spawn_function.
+            let model_name = match id {
+                "spawn.sports" => "banshee",
+                "spawn.super" => "emerus",
+                "spawn.muscle" => "gauntlet4",
+                "spawn.suv" => "baller8",
+                "spawn.offroad" => "mesa",
+                "spawn.bike" => "carbonrs",
+                "spawn.boat" => "airgator",
+                "spawn.heli" => "buzzard",
+                "spawn.plane" => "dodo",
+                _ => "banshee",
+            };
+            let key = model_key(model_name);
+            asked(
+                Request::Spawn(key),
+                format!("Spawning {model_name} ({key:#018x}) via REQUEST_MODEL + streaming."),
+            )
         }
         ("player.wanted", Value::Number(level)) => {
             let level = level.round().clamp(0.0, 6.0) as i32;
@@ -1294,6 +1419,14 @@ fn apply(id: &str, value: Value) -> Option<Result<Option<String>, String>> {
             asked(Request::VehicleGod(on), if on { "Vehicle indestructible ON." } else { "Vehicle indestructible OFF." }.into())
         }
         ("vehicle.boost", _) => asked(Request::VehicleBoost, "Vehicle speed boost applied!".into()),
+        ("vehicle.seatbelt", Value::Bool(on)) => {
+            SEATBELT.store(on, Ordering::Relaxed);
+            asked(Request::Seatbelt(on), if on { "Seatbelt ON." } else { "Seatbelt OFF." }.into())
+        }
+        ("weapons.infinite_ammo", Value::Bool(on)) => {
+            INF_AMMO.store(on, Ordering::Relaxed);
+            asked(Request::InfiniteAmmo(on), if on { "Infinite ammo ON." } else { "Infinite ammo OFF." }.into())
+        }
         ("weapons.no_reload", Value::Bool(on)) => {
             NO_RELOAD.store(on, Ordering::Relaxed);
             asked(Request::NoReload(on), if on { "Infinite clip / No reload ON." } else { "No reload OFF." }.into())
@@ -1303,9 +1436,25 @@ fn apply(id: &str, value: Value) -> Option<Result<Option<String>, String>> {
             MOON_GRAVITY.store(on, Ordering::Relaxed);
             asked(Request::MoonGravity(on), if on { "Moon gravity ON." } else { "Normal gravity restored." }.into())
         }
+        ("world.no_traffic", Value::Bool(on)) => {
+            NO_TRAFFIC.store(on, Ordering::Relaxed);
+            Ok(Some(if on { "No traffic ON (vehicle density = 0)." } else { "Traffic restored." }.into()))
+        }
+        ("world.no_peds", Value::Bool(on)) => {
+            NO_PEDS.store(on, Ordering::Relaxed);
+            Ok(Some(if on { "No pedestrians ON (ped density = 0)." } else { "Pedestrians restored." }.into()))
+        }
+        ("world.no_police", Value::Bool(on)) => {
+            NO_POLICE.store(on, Ordering::Relaxed);
+            asked(Request::NoPolice(on), if on { "No random police ON." } else { "Random police restored." }.into())
+        }
         ("world.blackout", Value::Bool(on)) => {
             BLACKOUT.store(on, Ordering::Relaxed);
             asked(Request::Blackout(on), if on { "Blackout ON." } else { "City lights restored." }.into())
+        }
+        ("weather.wind", Value::Bool(on)) => {
+            STRONG_WIND.store(on, Ordering::Relaxed);
+            asked(Request::StrongWind(on), if on { "Strong wind ON." } else { "Wind restored." }.into())
         }
         ("player.never_wanted", Value::Bool(on)) => {
             NEVER_WANTED.store(on, Ordering::Relaxed);

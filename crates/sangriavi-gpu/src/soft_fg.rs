@@ -231,6 +231,10 @@ float4 ps_motion(V v) : SV_Target {
 
     float errW = max_diff(pw, cw);
     float conf = smoothstep(0.20, 0.04, errW);
+    // Fast-turn anti-smear guard (inspired by FG_TURN_RESET): smoothly attenuate warp during rapid
+    // camera whips (>23 px/frame) back to the crisp real frame so fast turns never melt or ghost.
+    float mvMag = sqrt(best);
+    conf *= smoothstep(0.060, 0.018, mvMag);
     float2 inBounds = step(float2(0.001, 0.001), v.uv + vh) * step(v.uv + vh, float2(0.999, 0.999))
                     * step(float2(0.001, 0.001), v.uv - vh) * step(v.uv - vh, float2(0.999, 0.999));
     conf *= inBounds.x * inBounds.y;

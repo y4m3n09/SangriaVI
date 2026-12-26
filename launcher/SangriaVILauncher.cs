@@ -179,7 +179,7 @@ namespace SangriaVI
             ApplyAutoHardwareState();
             LoadConfig();
 
-            Title = "SANGRIAVI v6.3 — Launcher";
+            Title = "SANGRIAVI v6.6 — Launcher";
             try
             {
                 string exeSelf = System.Reflection.Assembly.GetExecutingAssembly().Location;
@@ -855,7 +855,7 @@ namespace SangriaVI
             var titleBar = new Grid { Background = BgWindow };
             var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
             titleLeft.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Crimson, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.3", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
+            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.6", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
             titleBar.Children.Add(titleLeft);
 
             var captionBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
@@ -905,7 +905,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.3.1", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.6.0", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -1126,7 +1126,7 @@ namespace SangriaVI
             d["Dos pasos: apunta a GTA VI y elige tu perfil. Todo lo demás se ajusta automáticamente para tu GPU."] = "Two steps: point to GTA VI and pick your profile. Everything else is tuned automatically for your GPU.";
             d["Ejecutable de GTA VI (game_scarlett_master.exe)"] = "GTA VI executable (game_scarlett_master.exe)";
             d["Elegir archivo"] = "Choose file";
-            d["Motor SangriaVI v6.3 (FAST_MATH + HUD-less MV FG 2x + Pro Audio)"] = "SangriaVI Engine v6.3 (FAST_MATH + HUD-less MV FG 2x + Pro Audio)";
+            d["Motor SangriaVI v6.6 (OptiSIX + HUD-less MV FG 2x + F4 Mod Menu)"] = "SangriaVI Engine v6.6 (OptiSIX + HUD-less MV FG 2x + F4 Mod Menu)";
             d["Abrir carpeta"] = "Open folder";
             d["Interpolación 2x real con RAGE Motion Vectors sin HUD (SANGRIAVI_SOFT_FG=1). Funciona en GTX 750 Ti / Maxwell / Pascal sin RTX."] = "True 2x interpolation with HUD-less RAGE Motion Vectors (SANGRIAVI_SOFT_FG=1). Works on GTX 750 Ti / Maxwell / Pascal without RTX.";
             d["Ultra 2 GB (Completo)"] = "Ultra 2 GB (Full)";
@@ -1197,7 +1197,7 @@ namespace SangriaVI
             d["MB de cada bloque del pool de texturas y buffers pequeños. Menos MB = menos VRAM desaprovechada y más bloques. Necesita reiniciar."] = "MB of each texture and small-buffer pool block. Fewer MB = less wasted VRAM and more blocks. Needs a restart.";
             d["Buffers GPU en VRAM (0 MB recomendado en 2 GB)"] = "GPU Buffers in VRAM (0 MB recommended on 2 GB)";
             d["Brillo ambiental interiores (1.6 natural recomendado sin RT)"] = "Interior ambient brightness (1.6 natural recommended without RT)";
-            d["Interpolación de fotogramas 2x real con RAGE Motion Vectors sin HUD en SangriaVI v6.3 (~11 MB VRAM, sin RTX ni Optical Flow). Subtítulos y HUD sin warping; F3 muestra FG 2X UNI."] = "True 2x frame interpolation with HUD-less RAGE Motion Vectors in SangriaVI v6.3 (~11 MB VRAM, no RTX or Optical Flow). Subtitles and HUD stay unwarped; F3 shows FG 2X UNI.";
+            d["Interpolación de fotogramas 2x real con RAGE Motion Vectors sin HUD en SangriaVI v6.6 (~11 MB VRAM, sin RTX ni Optical Flow). Subtítulos y HUD sin warping; F3 muestra FG 2X UNI."] = "True 2x frame interpolation with HUD-less RAGE Motion Vectors in SangriaVI v6.6 (~11 MB VRAM, no RTX or Optical Flow). Subtitles and HUD stay unwarped; F3 shows FG 2X UNI.";
             d["Aplicar Ultra 2 GB + FG"] = "Apply Ultra 2 GB + FG";
             d["2x Motion usa vectores de movimiento (recomendado); 2x Fast usa mezcla temporal ultraligera."] = "2x Motion uses motion vectors (recommended); 2x Fast uses ultra-light temporal blending.";
             d["Reescalado (Upscaler)"] = "Upscaler";
@@ -1343,7 +1343,7 @@ namespace SangriaVI
             d["Sin muestras 3D (>=500 draws/frame)."] = "No 3D samples (>=500 draws/frame).";
             d["SangriaVI ya está en ejecución."] = "SangriaVI is already running.";
             d["Partida finalizada. Log guardado en {0}"] = "Game closed. Log saved to {0}";
-            d["En ejecución · SangriaVI v6.3..."] = "Running · SangriaVI v6.3...";
+            d["En ejecución · SangriaVI v6.6..."] = "Running · SangriaVI v6.6...";
             d["ERROR al iniciar: {0}"] = "ERROR starting: {0}";
             return d;
         }
@@ -1391,7 +1391,7 @@ namespace SangriaVI
             num2.Child = new TextBlock { Text = "\u2713", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Green, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             left2.Children.Add(num2);
             var s2 = new StackPanel();
-            s2.Children.Add(new TextBlock { Text = "Motor SangriaVI v6.3 (FAST_MATH + HUD-less MV FG 2x + Pro Audio)", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            s2.Children.Add(new TextBlock { Text = "Motor SangriaVI v6.6 (OptiSIX + HUD-less MV FG 2x + F4 Mod Menu)", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             s2.Children.Add(new TextBlock { Text = GetSangriaExe(), FontSize = 11.5, FontFamily = new FontFamily("Consolas"), Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
             left2.Children.Add(s2);
             g2.Children.Add(left2);
@@ -1417,7 +1417,7 @@ namespace SangriaVI
             var fgTitleRow = new StackPanel { Orientation = Orientation.Horizontal };
             fgTitleRow.Children.Add(new TextBlock { Text = "Frame Gen 2x Universal (FL 11_0)", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             var fgPill = new Border { Background = CrimsonDk, BorderBrush = Crimson, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(6, 1, 6, 1), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            fgPill.Child = new TextBlock { Text = "REAL MV v6.3", FontSize = 9.5, FontWeight = FontWeights.ExtraBold, Foreground = Gold };
+            fgPill.Child = new TextBlock { Text = "REAL MV v6.6", FontSize = 9.5, FontWeight = FontWeights.ExtraBold, Foreground = Gold };
             fgTitleRow.Children.Add(fgPill);
             fgText.Children.Add(fgTitleRow);
             fgText.Children.Add(new TextBlock { Text = "Interpolación 2x real con RAGE Motion Vectors sin HUD (SANGRIAVI_SOFT_FG=1). Funciona en GTX 750 Ti / Maxwell / Pascal sin RTX.", FontSize = 12, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0), TextWrapping = TextWrapping.Wrap });
@@ -1698,7 +1698,7 @@ namespace SangriaVI
             var ubGrid = new Grid();
             var ubText = new StackPanel { Margin = new Thickness(0, 0, 165, 0) };
             ubText.Children.Add(new TextBlock { Text = "\u2726  Frame Generation 2x Universal (FL 11_0 — GTX / AMD / Intel)", FontSize = 13.5, FontWeight = FontWeights.Bold, Foreground = Gold });
-            ubText.Children.Add(new TextBlock { Text = "Interpolación de fotogramas 2x real con RAGE Motion Vectors sin HUD en SangriaVI v6.3 (~11 MB VRAM, sin RTX ni Optical Flow). Subtítulos y HUD sin warping; F3 muestra FG 2X UNI.", FontSize = 12, Foreground = TextMuted, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap });
+            ubText.Children.Add(new TextBlock { Text = "Interpolación de fotogramas 2x real con RAGE Motion Vectors sin HUD en SangriaVI v6.6 (~11 MB VRAM, sin RTX ni Optical Flow). Subtítulos y HUD sin warping; F3 muestra FG 2X UNI.", FontSize = 12, Foreground = TextMuted, Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap });
             ubGrid.Children.Add(ubText);
             var btnBest2GB = MakeButton("Aplicar Ultra 2 GB + FG", Crimson, TextWhite, B("#FB7185"), 158, 34);
             btnBest2GB.HorizontalAlignment = HorizontalAlignment.Right;
@@ -2370,7 +2370,7 @@ namespace SangriaVI
                 check("Env: OptiSIX Ultra clean visuals", envOpti["SANGRIAVI_OPTISIX"] == "ultra" && envOpti["SANGRIAVI_AMBIENT"] == "1.4", "OPTISIX=" + envOpti["SANGRIAVI_OPTISIX"] + " AMB=" + envOpti["SANGRIAVI_AMBIENT"]);
                 _optisixIdx = 3; _noMainShadows = true; _noTrees = true; _noGrass = true; _customRpf = true; _popDensityIdx = 5; _viewDistIdx = 7;
                 var envExt = BuildLaunchEnv(out cliArgs);
-                check("Env: OptiSIX Extreme + Granular + RPF9", envExt["SANGRIAVI_OPTISIX"] == "extreme" && envExt["SANGRIAVI_NO_MAIN_SHADOWS"] == "1" && envExt["SANGRIAVI_NO_TREES"] == "1" && envExt["SANGRIAVI_NO_GRASS"] == "1" && envExt["SANGRIAVI_CUSTOM_RPF"] == "1" && envExt["SANGRIAVI_POP_DENSITY"] == "10" && envExt["SANGRIAVI_VIEW_DIST"] == "7" && envExt["SANGRIAVI_SWEEP_PRESSURE_MS"] == "4000", "EXTREME+RPF9+POP10+VD7+SWEEP4000 OK");
+                check("Env: OptiSIX Extreme + Granular + RPF9", envExt["SANGRIAVI_OPTISIX"] == "extreme" && envExt["SANGRIAVI_NO_MAIN_SHADOWS"] == "1" && envExt["SANGRIAVI_NO_TREES"] == "1" && envExt["SANGRIAVI_NO_GRASS"] == "1" && envExt["SANGRIAVI_CUSTOM_RPF"] == "1" && envExt["SANGRIAVI_POP_DENSITY"] == "10" && envExt["SANGRIAVI_VIEW_DIST"] == "7" && envExt["SANGRIAVI_SWEEP_PRESSURE_MS"] == "4000" && envExt["SANGRIAVI_JOIN_PARTS"] == "16", "EXTREME+RPF9+POP10+VD7+SWEEP4000+JP16 OK");
                 ApplyPreset(0);
                 check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 0, "Ultra 2 GB v6.5.0 restored");
 
@@ -2526,7 +2526,7 @@ namespace SangriaVI
             catch (Exception ex) { _txtBench.Text = string.Format(T("Error leyendo log: {0}"), ex.Message); return; }
             if (fps.Count == 0) { _txtBench.Text = "Log: " + f.Name + "\r\n" + T("Sin muestras 3D (>=500 draws/frame)."); return; }
             string benchTpl = _lang == "en"
-                ? "================ SANGRIAVI v6.3 BENCHMARK REPORT ================\r\n" +
+                ? "================ SANGRIAVI v6.6 BENCHMARK REPORT ================\r\n" +
                   "Log:         {0} ({1})\r\n" +
                   "Hardware:    {2} ({3:0.0} GB, Driver {4})\r\n" +
                   "CPU / RAM:   {5} ({6}C/{7}T) | {8:0.0} GB RAM\r\n" +
@@ -2538,7 +2538,7 @@ namespace SangriaVI
                   "Shaders:     100.00% DXIL (25,783/25,783) | 100.00% PSO (3m 41s)\r\n" +
                   "VRAM:        {16}\r\n" +
                   "================================================================="
-                : "================ SANGRIAVI v6.3 BENCHMARK REPORT ================\r\n" +
+                : "================ SANGRIAVI v6.6 BENCHMARK REPORT ================\r\n" +
                   "Log:         {0} ({1})\r\n" +
                   "Hardware:    {2} ({3:0.0} GB, Driver {4})\r\n" +
                   "CPU / RAM:   {5} ({6}C/{7}T) | {8:0.0} GB RAM\r\n" +
@@ -2563,7 +2563,7 @@ namespace SangriaVI
             string[] shRate = { "1", "2", "3", "4" };
             string res = resArr[Math.Max(0, Math.Min(4, _resIdx))];
             string sc  = scArr[Math.Max(0, Math.Min(4, _scaleIdx))];
-            int engT = Math.Max(2, Math.Min(8, CpuThreads / 2));
+            int engT = Math.Max(2, Math.Min(8, (CpuThreads * 3) / 4));
             int mapT = Math.Max(1, Math.Min(4, CpuThreads / 4));
             string ambStr = _amb.ToString("0.0", CultureInfo.InvariantCulture);
             string ambFloor = (_amb + 0.5).ToString("0.0", CultureInfo.InvariantCulture);
@@ -2631,7 +2631,8 @@ namespace SangriaVI
             env["SANGRIAVI_PORT_DESCRIPTORS"] = "1"; env["SANGRIAVI_PORT_GUARD"] = "1";
             env["SANGRIAVI_RELAY"] = "2"; env["SANGRIAVI_RELAY_COPY"] = "1"; env["SANGRIAVI_CARD_STEPS"] = "2";
             env["SANGRIAVI_AHEAD_SPLIT"] = "1"; env["SANGRIAVI_UPLOAD_AHEAD"] = "1"; env["SANGRIAVI_ALIAS_DIRECT"] = "1";
-            env["SANGRIAVI_STORE_BESIDE"] = "1"; env["SANGRIAVI_JOIN_COPIES"] = "1"; env["SANGRIAVI_JOIN_PARTS"] = "8";
+            env["SANGRIAVI_STORE_BESIDE"] = "1"; env["SANGRIAVI_JOIN_COPIES"] = "1"; env["SANGRIAVI_JOIN_PARTS"] = "16";
+            if (_bufMB > 0) env["SANGRIAVI_COPYBACK_ELIDE"] = "1";
             env["SANGRIAVI_INDIRECT_WINDOW"] = "1"; env["SANGRIAVI_INDIRECT_BATCH"] = "4"; env["SANGRIAVI_WIDE_BACK"] = "1";
             env["SANGRIAVI_CARD_REHASH_RUNS"] = "1"; env["SANGRIAVI_FETCH_CHECK"] = "1"; env["SANGRIAVI_QUICK_FIND_WINDOWS"] = "1";
             env["SANGRIAVI_COPY_SCOPED"] = "1"; env["SANGRIAVI_INDEX_HEAP_SPANS"] = "1"; env["SANGRIAVI_THIN"] = "1";
@@ -2770,7 +2771,7 @@ namespace SangriaVI
                     });
                 };
 
-                SetStatus("En ejecución · SangriaVI v6.3...");
+                SetStatus("En ejecución · SangriaVI v6.6...");
                 if (_minimizeOnPlay) WindowState = WindowState.Minimized;
             }
             catch (Exception ex)

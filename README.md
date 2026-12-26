@@ -1,6 +1,25 @@
-# SangriaVI v6.5.0
+# SangriaVI v6.6.0
 
-**SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, and **stutter-free Pro Audio**.
+**SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX draw-call reduction**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.6.0 (Full F4 Mod Menu + All 9 Vehicles Fixed + OptiSIX Extreme 7.6 Native / 15.2 FG FPS + Anti-Smear Soft FG)
+
+- **All 9 F4 Mod Menu Vehicle Spawners Fixed (`apps/sangriavi/src/game_actions.rs`, `crates/sangriavi-menu/src/tree.rs`)**:
+  - Wired verified GTA VI `1.0.2.1` streaming natives (`IS_MODEL_VALID`, `REQUEST_MODEL`, `HAS_MODEL_LOADED`, MIT-credited to [0x000NULL/vicehook](https://github.com/0x000NULL/vicehook)) with non-blocking `PENDING_SPAWN` polling every 4 updates.
+  - Replaced the 7 cut/invalid built-in cheat-table slots with **9 real verified `1.0.2.1` vehicle models** (from [ACDevkit/Kerosene](https://github.com/ACDevkit/Kerosene)): **Banshee** (Sports), **Emerus** (Super), **Gauntlet Hellfire** (Muscle), **Baller ST-D** (SUV), **Mesa** (Off-road), **Carbon RS** (Motorcycle), **Airgator** (Boat), **Buzzard** (Helicopter), and **Dodo** (Plane) — **all 9/9 live-verified `valid=true` → `HAS_MODEL_LOADED=true -> spawned!`**.
+- **6 New Verified F4 Mod Menu Toggles + 3 Persistence/Action Fixes**:
+  - Added working native implementations for **Seatbelt** (`vehicle.seatbelt`), **Infinite Ammo** (`weapons.infinite_ammo`), **No Traffic** (`world.no_traffic`), **No Pedestrians** (`world.no_peds`), **No Random Police** (`world.no_police`), and **Strong Wind** (`weather.wind`).
+  - Fixed **Unlimited Stamina** (`player.stamina`) waking `work_waits()` every 30 updates, added automatic persistence for **No Ragdoll** & **Invisible**, and converted **Speed Boost (+45 m/s)** & **Super Jump (+8 m)** to clean one-shot `Action` items.
+- **Soft FG 2X Fast-Turn Anti-Smear Guard (`crates/sangriavi-gpu/src/soft_fg.rs`)**:
+  - Added a zero-cost `smoothstep(0.060, 0.018, sqrt(best))` motion-magnitude confidence dampener to eliminate melting/smearing artifacts during fast camera turns.
+- **Engine & Launcher Throughput Tuning (`SANGRIAVI_JOIN_PARTS=16` + 75% Worker Thread Scaling + Smart Copyback Elision)**:
+  - Raised `SANGRIAVI_JOIN_PARTS=16` and scaled `LAND/THIN/VIEW_THREADS` to `3/4` of logical cores (6 threads on 8T CPUs), plus enabled `SANGRIAVI_COPYBACK_ELIDE=1` exclusively on 4–12 GB+ GPUs (`_bufMB > 0`).
+  - **Live 3D Verified on GTX 750 Ti 2 GB + i7-6700K**:
+    - **Ultra 2 GB (Clean Visuals, Trees ON, 150 m)**: **`5.30 FPS` median native (`10.6–12 FPS` FG 2X UNI)**, `GPU 70.3 ms`, `1,696 draws`, `VRAM 2.05 GB`, `Drops 0`, `0` errors.
+    - **FPS Máximos 2 GB (`OptiSIX Extreme`, 100 m, Pop 10%)**: **`5.61 FPS` avg / `7.60 FPS` max native (`11.2–15.2 FPS` FG 2X UNI)**, **`GPU 58.4 ms` (3.1× faster than pre-OptiSIX)**, **`1,312 draws` (-75%)**, `VRAM 2.01 GB`, `Drops 0`, `0` errors.
+  - Launcher `--full-test`: **`PASS=42 FAIL=0`**.
 
 ---
 
@@ -38,7 +57,7 @@
 
 ---
 
-## Highlights (`v6.5.0`)
+## Highlights (`v6.6.0`)
 
 - **GPU ALU Fast Math (`SANGRIAVI_FAST_MATH=1`)**: emits native `fmul` in `legacy_mul` (-10% to -24% GPU ALU instructions on weak & modern GPUs, isolated shader-cache fingerprint, toggleable in `Ajustes -> Motor`).
 - **Driver Thread Pinning (`driverthreads.rs`) & RAM Working-Set Protection (`working_set.rs`)**: pins `"D3D Background Thread"`s to the last core at lowest priority and sets a soft 2–8 GB working-set floor (`SetProcessWorkingSetSizeEx`) to prevent Windows paging stutters.
@@ -70,7 +89,7 @@
 
 ## Quick Start
 
-1. Download **`SangriaVI-v6.5.0-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
+1. Download **`SangriaVI-v6.6.0-win64.zip`** from the [Releases](https://github.com/y4m3n09/SangriaVI/releases) page and extract it to a folder (e.g. `D:\SangriaVI`).
 2. Run **`SangriaVI-Launcher.exe`**.
 3. Point to your local `game_scarlett_master.exe` (no copyrighted game files are included or distributed).
 4. Optional: In `Ajustes -> Runtimes`, click **Regenerar Iconos (.gfx)** to generate live Keyboard/Xbox/PlayStation button prompts from your local `data.rpf`.
