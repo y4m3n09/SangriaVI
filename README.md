@@ -1,6 +1,16 @@
-# SangriaVI v6.8.0
+# SangriaVI v6.8.1
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX + RAGE 9 `0x6F8` Engine Graphical Tweaks**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.8.1 (`-30 ms` CPU `PREP + COPYBACK` Reduction via `SANGRIAVI_WC_NO_BACK_MIN_KB=256`)
+
+- **Cut `-30.2 ms/frame` of Wasted CPU Snapshot & Copyback Diffing (`SANGRIAVI_WC_NO_BACK_MIN_KB=256`)**:
+  - Previously, `SANGRIAVI_WC_NO_BACK_MIN_KB` defaulted to `1024 KB`, causing every `256–999 KB` write-combined shared buffer (`640 KB`, etc.) to be snapshotted and byte-diffed every frame even when finding `0` changed bytes.
+  - Lowering the threshold to `256 KB` cuts `COPYBACK` by **`-22.8 ms`** (`84.6 → 61.8 ms`) and `PREP` by **`-7.4 ms`** (`89.2 → 81.8 ms`), lifting average FPS by **`+8.5%`** (`4.22 → 4.58` avg / `5.50` max native = **`11 FPS` FG 2X**, `177.4 ms/frame`, `1% min 5 fps` flat, `Drops 0`, zero artifacts) on GTX 750 Ti 2 GB.
+- Includes all `v6.8.0` RAGE 9 `0x6F8` Engine Graphical Tweaks (`-26.5%` GPU time), Darner `light.rs` RT-off shader skips, 4 GB / 8 GB VRAM profile fixes, and `v6.7.3` AMD Radeon Wave64 fix.
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 

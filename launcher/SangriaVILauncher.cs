@@ -2793,7 +2793,7 @@ namespace SangriaVI
             env["SANGRIAVI_CARD_REHASH_RUNS"] = "1"; env["SANGRIAVI_FETCH_CHECK"] = "1"; env["SANGRIAVI_QUICK_FIND_WINDOWS"] = "1";
             env["SANGRIAVI_COPY_SCOPED"] = "1"; env["SANGRIAVI_INDEX_HEAP_SPANS"] = "1"; env["SANGRIAVI_THIN"] = "1";
             env["SANGRIAVI_TEXTURE_HASH_BACKOFF"] = "1"; env["SANGRIAVI_EARLY_DEPTH"] = "1"; env["SANGRIAVI_PLACED_TITLE"] = "1";
-            env["SANGRIAVI_FILL_TITLE"] = "1"; env["SANGRIAVI_WC_NO_BACK"] = "1"; env["SANGRIAVI_WC_NO_BACK_ANY"] = "1";
+            env["SANGRIAVI_FILL_TITLE"] = "1"; env["SANGRIAVI_WC_NO_BACK"] = "1"; env["SANGRIAVI_WC_NO_BACK_ANY"] = "1"; env["SANGRIAVI_WC_NO_BACK_MIN_KB"] = "256";
             env["SANGRIAVI_MEMORY_MAP"] = "0"; env["SANGRIAVI_SECTION_MB"] = "16"; env["SANGRIAVI_NAN_SCRUB"] = "1";
             env["SANGRIAVI_AMBIENT"] = ambStr;
             env["SANGRIAVI_AMBIENT_FLOOR"] = ambFloor; env["SANGRIAVI_AMBIENT_SHADE"] = "0.20,0.40";
