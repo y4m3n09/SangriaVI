@@ -826,10 +826,10 @@ namespace SangriaVI
         {
             if (GpuVramMB <= 2560)
             {
-                // 2 GB VRAM (GTX 750 Ti / 1050 / MX): 0.3333 + crisp AF 4x/MipBias 0/Sharpen 0.95 + OptiSIX Ultra (LOD 25%, 150m, NoMainShadows+SoftSun) + 192 MB Card Buffers (-92 ms CPU!)
+                // 2 GB VRAM (GTX 750 Ti / 1050 / MX): 0.3333 + crisp AF 4x/MipBias 0/Sharpen 0.95 + OptiSIX Ultra (LOD 25%, 150m, NoMainShadows+SoftSun)
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
                 _texMB = RamGB >= 16.0 ? 2048 : 512;
-                _bufMB = 192; _amb = 1.4; _sharpen = 0.95;
+                _bufMB = 0; _amb = 1.4; _sharpen = 0.95;
                 _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _framePacing = true; _tearing = true;
                 _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1;
                 _optisixIdx = 2; _viewDistIdx = 6; _popDensityIdx = 4; _noMainShadows = true; _noTrees = false; _noGrass = false;
@@ -930,7 +930,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.6.3", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.6.4", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -2229,9 +2229,9 @@ namespace SangriaVI
             _activePreset = idx;
             if (idx == 0)
             {
-                // Ultra 2 GB (Best Balance): 720p @ 0.3333 + crisp AF 4x/MipBias 0/Sharpen 0.95 + OptiSIX Ultra + 192 MB Card Buffers (-92 ms CPU!)
+                // Ultra 2 GB (Best Balance): 720p @ 0.3333 + crisp AF 4x/MipBias 0/Sharpen 0.95 + OptiSIX Ultra (bufMB=0 keeps textures in GDDR5!)
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
-                _texMB = RamGB >= 16 ? 2048 : 512; _bufMB = 192; _amb = 1.4; _sharpen = 0.95;
+                _texMB = RamGB >= 16 ? 2048 : 512; _bufMB = 0; _amb = 1.4; _sharpen = 0.95;
                 _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1;
                 _optisixIdx = 2; _viewDistIdx = 6; _popDensityIdx = 4; _noMainShadows = true; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false;
@@ -2239,9 +2239,9 @@ namespace SangriaVI
             }
             else if (idx == 1)
             {
-                // FPS maximos (2 GB): 720p @ 0.3333 + OptiSIX Extreme (NoTrees/NoGrass/100m/Pop 10%) + 192 MB Card Buffers (up to 9.10 native / 18.2 FG!)
+                // FPS maximos (2 GB): 720p @ 0.3333 + OptiSIX Extreme (NoTrees/NoGrass/100m/Pop 10%)
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 0; _upscalerIdx = 0; _shaderQIdx = 0;
-                _texMB = RamGB >= 16 ? 2048 : 1024; _bufMB = 192; _amb = 1.4; _sharpen = 0.90;
+                _texMB = RamGB >= 16 ? 2048 : 1024; _bufMB = 0; _amb = 1.4; _sharpen = 0.90;
                 _noBary = true; _noRT = true; _fastMath = false; _ultraPotato = true; _softFgMode = 1; _shadowRateIdx = 1; _ambientRateIdx = 1;
                 _optisixIdx = 3; _viewDistIdx = 7; _popDensityIdx = 5; _noMainShadows = true; _noTrees = true; _noGrass = true;
                 _fsrFg = false; _dlssFg = false;
@@ -2818,8 +2818,6 @@ namespace SangriaVI
                         {"waterReflectionSSR","false"},{"waterReflectionResX","128"},{"waterReflectionResY","64"},
                         {"grassLod","0.000000"},{"lodScale","0.500000"},{"smallCullThreshold","2.000000"},
                         {"manualMipBias","0.000000"},{"texLodScale_Global","1.000000"},{"decorationResolutionShift","1"},
-                        {"texLodScale_LOD","2.000000"},{"texLodScale_SLOD1","4.000000"},{"texLodScale_SLOD2","8.000000"},
-                        {"texLodScale_SLOD3","16.000000"},{"texLodScale_SLOD4","32.000000"},
                         {"maxTexUpgradesPerFrame","5"},{"vehicleHDCount","0"},{"treeTessellationEnabled","false"},
                         {"mapMSAA","false"},{"vrsEnabled","false"},{"volumetricsRaymarchResolutionUnclamped","false"},
                         {"waterTessellationQuality","0"},{"volumetricsQuality","0"},{"volumetricsLightingQuality","0"},
