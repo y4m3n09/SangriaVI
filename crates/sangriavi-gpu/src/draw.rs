@@ -3526,13 +3526,24 @@ impl State {
             }
             Some(s)
         };
+        // SangriaVI: the batch-cullers declare their whole output copy
+        // (~174 MiB) for the copy-back but only write a few bands of it; with
+        // `SANGRIAVI_CULL_SUBRANGE` the declared *write* range is narrowed to
+        // those bands (`CULL_ZONES`). The refresh (read side) stays whole.
+        let is_culler = culler_subrange(self.pipeline as usize);
+
         let ready = |a: u64, s: &std::sync::Arc<crate::shadow::Shadow>| {
             let len = s.left(a).min(limit);
             s.refresh(list, a, len);
             if writes {
-                #[cfg(feature = "diagnostics")]
-                crate::host::wide_write(a, len, self.pipeline);
-                s.gpu_writes(list, a, len);
+                if is_culler {
+                    let start = s.span().0;
+                    for &(off, zlen) in &CULL_ZONES {
+                        s.gpu_writes(list, start + off, zlen);
+                    }
+                } else {
+                    s.gpu_writes(list, a, len);
+                }
             }
         };
         if !crate::pipeline::host::bounded_root_srvs() {
@@ -3849,7 +3860,7 @@ impl State {
                             {
                                 let was_staged = crate::texture::is_staged(resource);
                                 let _ = crate::residency::take_staging_deferred();
-                                readable(list, sampled.kind, &view);
+                                readable_by(self.pipeline, list, sampled.kind, &view);
                                 let failed = crate::residency::take_staging_deferred() || crate::residency::upload_refused();
                                 if !was_staged {
                                     crate::texture::unstage(resource);
@@ -4706,7 +4717,7 @@ impl State {
                 // (What was found mapped of it a moment ago is not asked
                 // again, unless the host copy may need more.)
                 crate::texture::PICKING.set(Some(there.filter(|_| partly.is_none()).unwrap_or(u64::MAX)));
-                readable(list, sampled.kind, view);
+                readable_by(self.pipeline, list, sampled.kind, view);
                 crate::texture::PICKING.set(None);
             }
             // A failed or deferred staging allocation leaves this slot due.
@@ -5590,7 +5601,17 @@ fn mesh_budget_ok() -> bool {
             }
             return;
         }
-        let ran = !held
+        // DispatchMesh below is the real mesh shader path, and only takes
+        // where the host runs mesh shaders. Where mesh programs run as
+        // compute (`mesh_as_compute`: no SM 6.6 mesh, or
+        // `SANGRIAVI_MESH_COMPUTE=1`) the program has the compute fallback
+        // above and nothing else: if that fallback was not ready at the
+        // check -- its build finished between the two pipeline lookups --
+        // the draw is dropped. Recording DispatchMesh there binds a
+        // pipeline that is not a mesh shader state and the host command
+        // list then fails to close (0x80004005, run 2026-12-27, GTX 750 Ti).
+        let ran = !sangriavi_shader::emit::mesh_as_compute()
+            && !held
             && self.prepare_for(list, false, true)
             && match list.list.cast::<ID3D12GraphicsCommandList6>() {
                 Ok(l6) => {
@@ -5746,7 +5767,7 @@ fn mesh_budget_ok() -> bool {
                     let before = TESTED_DEPTH.get();
                     let _ = crate::residency::take_staging_deferred();
                     TESTED_DEPTH.set((before.0, false));
-                    let aliased = readable(list, u.kind, &view);
+                    let aliased = readable_by(self.pipeline, list, u.kind, &view);
                     let depth = TESTED_DEPTH.get().1;
                     TESTED_DEPTH.set((before.0, before.1 || depth));
                     // (A texture whose staging was put off is not up to date yet: as the views of tables made
@@ -5759,7 +5780,7 @@ fn mesh_budget_ok() -> bool {
                     }
                 }
                 (None, None) => {
-                    readable(list, u.kind, &view);
+                    readable_by(self.pipeline, list, u.kind, &view);
                 }
             }
             // Up to date by this draw: not the texture pass's to make.
@@ -6064,7 +6085,7 @@ fn mesh_budget_ok() -> bool {
                 for u in entries.iter().filter(|u| u.kind != ResourceType::Cbv) {
                     let handle = table + u64::from(u.table_offset_dwords) * 4;
                     if let Some(view) = crate::descriptor::view(handle) {
-                        aliased |= readable(list, u.kind, &view);
+                        aliased |= readable_by(self.pipeline, list, u.kind, &view);
                     }
                 }
                 for k in selected {
@@ -6075,7 +6096,7 @@ fn mesh_budget_ok() -> bool {
                     if let Some(view) = crate::descriptor::view(handle)
                         && let Some(kind) = view_kind(&view)
                     {
-                        aliased |= readable(list, kind, &view);
+                        aliased |= readable_by(self.pipeline, list, kind, &view);
                     }
                 }
                 let depth = TESTED_DEPTH.get().1;
@@ -6165,7 +6186,7 @@ fn mesh_budget_ok() -> bool {
                             let before = (list.epoch(), list.deferred_steps());
                             let _ = crate::residency::take_staging_deferred();
                             TESTED_DEPTH.set((tested.0, false));
-                            let aliased = readable(list, kind, &view);
+                            let aliased = readable_by(self.pipeline, list, kind, &view);
                             let depth = TESTED_DEPTH.get().1;
                             TESTED_DEPTH.set((tested.0, tested.1 || depth));
                             if kind == ResourceType::Srv && !crate::residency::take_staging_deferred() {
@@ -6237,7 +6258,7 @@ fn mesh_budget_ok() -> bool {
                             selected.binary_search(&k).ok().and_then(|_| view_kind(&view))
                         });
                         if let Some(kind) = kind {
-                            readable(list, kind, &view);
+                            readable_by(self.pipeline, list, kind, &view);
                         }
                         // The title's slot is a table's: out of the queue
                         // of textures picked by index if the draw read it
@@ -8064,11 +8085,65 @@ pub(crate) fn with_test_written_cast_source<R>(source: This, run: impl FnOnce() 
     run()
 }
 
+/// SangriaVI: copy-back sub-range of the batch-cullers (`SANGRIAVI_CULL_SUBRANGE`).
+///
+/// The cullers' output copy is big (up to ~174 MiB) but their shaders only
+/// write a few bands of it; declaring the whole range makes the copy-back
+/// snapshot and its 64 KiB-piece scan cover all of it for the few KB really
+/// written back. The declared *write* range is narrowed to the bands seen in
+/// the diagnostics (with margin), relative to the copy's start; the refresh
+/// (read side) is left whole. On by default (verified clean in two scenes);
+/// `SANGRIAVI_CULL_SUBRANGE=0` restores the whole range. Answer cached per
+/// pipeline: the program-name scan is not cheap to repeat per binding.
+const CULL_ZONES: [(u64, u64); 3] = [(71 << 20, 6 << 20), (87 << 20, 10 << 20), (107 << 20, 6 << 20)];
+
+fn culler_subrange(pipeline: usize) -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    // On unless `SANGRIAVI_CULL_SUBRANGE=0`: the live benchmarks came back
+    // clean, so the narrowed range ships by default.
+    if !*ON.get_or_init(|| {
+        std::env::var_os("SANGRIAVI_CULL_SUBRANGE").is_none_or(|v| v != "0")
+    }) {
+        return false;
+    }
+    static CACHE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<usize, bool>>> =
+        std::sync::OnceLock::new();
+    let cache = CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    if let Some(&v) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&pipeline) {
+        return v;
+    }
+    let v = crate::pipeline::host_pipeline(pipeline as This).is_some_and(|p| {
+        p.stages
+            .iter()
+            .any(|s| {
+                crate::pipeline::program_name(&s.shader.container).is_some_and(|n| {
+                    n.starts_with("CS_Grass_BatchCull")
+                        || n.starts_with("CS_Tree_BatchCull")
+                        || n.starts_with("CS_Prop_BatchCull")
+                        || n.starts_with("CS_Prop_BatchNoCull")
+                        || n.starts_with("CS_Slod_BatchCull")
+                        || n.starts_with("CS_Simple_BatchCull")
+                })
+            })
+    });
+    cache.lock().unwrap_or_else(|e| e.into_inner()).insert(pipeline, v);
+    v
+}
+
 /// Brings what `view` shows up to date in `list` for a read (or a write) as
 /// `kind`. True if it shows an aliased texture
 /// (`crate::resource::alias_of`): its copy follows what the list does to
 /// its source, which no epoch of the list says ([`list_alias_exact`]).
+/// Only the tests call this: the live paths pass the pipeline to
+/// [`readable_by`] so the batch-cullers can narrow their declared range.
+#[cfg(test)]
 pub(crate) fn readable(list: &HostList, kind: ResourceType, view: &View) -> bool {
+    readable_by(0, list, kind, view)
+}
+
+/// As [`readable`], for the pipeline `pipeline` that uses the view: the
+/// batch-cullers narrow their declared write range (`SANGRIAVI_CULL_SUBRANGE`).
+pub(crate) fn readable_by(pipeline: usize, list: &HostList, kind: ResourceType, view: &View) -> bool {
     const UNORDERED_ACCESS: u32 = 0x8;
     let placed = crate::descriptor::host::placed_texture(view);
     let view = placed.as_ref().unwrap_or(view);
@@ -8081,9 +8156,16 @@ pub(crate) fn readable(list: &HostList, kind: ResourceType, view: &View) -> bool
             // A shader that cannot store to buffers leaves the range as
             // the title has it: nothing to find afterwards.
             if STORES.get() || !write_skip() {
-                #[cfg(feature = "diagnostics")]
-                crate::host::wide_write(address, len, 0);
-                shadow.gpu_writes(list, address, len);
+                // SangriaVI: the cullers only write a few bands of their
+                // output copy; declare just those (the refresh above is whole).
+                if culler_subrange(pipeline) {
+                    let start = shadow.span().0;
+                    for &(off, zlen) in &CULL_ZONES {
+                        shadow.gpu_writes(list, start + off, zlen);
+                    }
+                } else {
+                    shadow.gpu_writes(list, address, len);
+                }
             } else {
                 #[cfg(feature = "diagnostics")]
                 {

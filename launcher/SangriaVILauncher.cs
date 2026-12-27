@@ -185,7 +185,7 @@ namespace SangriaVI
             ApplyAutoHardwareState();
             LoadConfig();
 
-            Title = "SANGRIAVI v6.7 — Launcher";
+            Title = "SANGRIAVI v6.8.2 — Launcher";
             try
             {
                 string exeSelf = System.Reflection.Assembly.GetExecutingAssembly().Location;
@@ -887,7 +887,7 @@ namespace SangriaVI
             var titleBar = new Grid { Background = BgWindow };
             var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
             titleLeft.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Crimson, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.7", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
+            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.2", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
             titleBar.Children.Add(titleLeft);
 
             var captionBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
@@ -937,7 +937,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.7.1", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.8.2", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });

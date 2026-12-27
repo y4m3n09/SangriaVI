@@ -5355,7 +5355,8 @@ impl Shadow {
         if !merge_piece(now, held, title) {
             return 0;
         }
-        put_changed(start + at, &was, title)
+        let merged = put_changed(start + at, &was, title);
+        merged
     }
 
     /// The 64 KiB pieces (cut at multiples of 64 KiB of title memory) of
@@ -6711,7 +6712,9 @@ impl Shadow {
         // keeps out what else writes them. Title memory that is not there
         // is looked at again when the next flight that declared the range
         // lands.
-        unsafe { crate::land::piece(self.start as usize + at, self.data.add(at), held.add(at), &[(0, n)], false, notes, self) }
+        let merged =
+            unsafe { crate::land::piece(self.start as usize + at, self.data.add(at), held.add(at), &[(0, n)], false, notes, self) };
+        merged
     }
 
     /// What shaders wrote in 64 KiB block `block` (of title memory) of this
@@ -8520,3 +8523,4 @@ mod window_memory_tests {
         assert_eq!(memory.get(0x1000, 8, (2, 1)).as_deref(), Some(&2));
     }
 }
+

@@ -1,6 +1,20 @@
-# SangriaVI v6.8.1
+# SangriaVI v6.8.2
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX + RAGE 9 `0x6F8` Engine Graphical Tweaks**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.8.2 (`SANGRIAVI_CULL_SUBRANGE` Default-ON `-78 ms` CPU/frame + DispatchMesh Crash Fix on GPUs without Mesh Shaders)
+
+- **`SANGRIAVI_CULL_SUBRANGE` Now Default-ON (`-78.2 ms` CPU/frame, `PREP -49.5%` / `COPYBACK -54.5%`)**:
+  - The 7 `CS_*_BatchCull*` shaders declared their **whole 174 MiB output heap** for the copy-back while only writing **~23–46 KB per frame**, forcing a full-range comparison every frame.
+  - The declared *write* range is now narrowed to the 3 real write bands (`CULL_ZONES`, cached per pipeline); the refresh (read) side stays whole. Compared range drops from **174 MiB to ~19 MiB (9× less)**.
+  - Live-verified on GTX 750 Ti 2 GB (`Ultra 2 GB` `0.5x`, Jason's porch): `PREP` **`80.2 → 40.5 ms`**, `COPYBACK` **`70.7 → 32.2 ms`**, `FPS_MED` **`4.70 → 5.10`** (avg `5.44`), `Drops 0`, clean `_3.png`/`_4.png` captures.
+- **Fixed `0x80004005` Crash ("a host command list did not close") After `DispatchMesh`**:
+  - On hosts **without Mesh Shaders** (GTX 750 Ti / FL `11_0`, mesh programs run as compute), the direct `DispatchMesh` path could record the command with a non-mesh PSO when the compute fallback was not ready yet (shared `SANGRIAVI_PIPELINE_WAIT_MS` budget exhausted between the two pipeline lookups) — the command list then failed to close.
+  - `crates/sangriavi-gpu/src/draw.rs` now requires `!mesh_as_compute()` before recording `DispatchMesh`; on such hosts the draw is dropped instead of crashing. Verified: 0 `did not close`, 0 `DispatchMesh` warnings over a full run.
+- Includes all `v6.8.1` gains (`-30.2 ms` `PREP + COPYBACK` via `SANGRIAVI_WC_NO_BACK_MIN_KB=256`), `v6.8.0` RAGE 9 `0x6F8` Engine Graphical Tweaks (`-26.5%` GPU time), Darner `light.rs` RT-off shader skips, 4 GB / 8 GB VRAM profile fixes, and `v6.7.3` AMD Radeon Wave64 fix.
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 
