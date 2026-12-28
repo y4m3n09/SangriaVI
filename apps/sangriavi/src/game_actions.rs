@@ -770,6 +770,7 @@ impl Game {
             }
             Request::VehicleRepair => {
                 let me = unsafe { self.native(PLAYER_PED_ID, &[]) }?;
+                if me[0] == 0 { return Err("no player reference".into()); }
                 let veh = unsafe { self.native(GET_VEHICLE_PED_IS_IN, &[me[0], me[1], 1]) }?;
                 if veh[0] == 0 { return Err("not in a vehicle".into()); }
                 unsafe { self.native(SET_VEHICLE_FIXED, &[veh[0], veh[1]]) }?;
@@ -777,6 +778,7 @@ impl Game {
             }
             Request::VehicleClean => {
                 let me = unsafe { self.native(PLAYER_PED_ID, &[]) }?;
+                if me[0] == 0 { return Err("no player reference".into()); }
                 let veh = unsafe { self.native(GET_VEHICLE_PED_IS_IN, &[me[0], me[1], 1]) }?;
                 if veh[0] == 0 { return Err("not in a vehicle".into()); }
                 unsafe { self.native(SET_VEHICLE_DIRT_LEVEL, &[veh[0], veh[1], u64::from(0.0f32.to_bits())]) }?;
@@ -784,6 +786,7 @@ impl Game {
             }
             Request::VehicleFlip => {
                 let me = unsafe { self.native(PLAYER_PED_ID, &[]) }?;
+                if me[0] == 0 { return Err("no player reference".into()); }
                 let veh = unsafe { self.native(GET_VEHICLE_PED_IS_IN, &[me[0], me[1], 1]) }?;
                 if veh[0] == 0 { return Err("not in a vehicle".into()); }
                 unsafe { self.native(SET_VEHICLE_ON_GROUND_PROPERLY, &[veh[0], veh[1], 1, 0, 0]) }?;
@@ -791,6 +794,7 @@ impl Game {
             }
             Request::VehicleGod(on) => {
                 let me = unsafe { self.native(PLAYER_PED_ID, &[]) }?;
+                if me[0] == 0 { return Err("no player reference".into()); }
                 let veh = unsafe { self.native(GET_VEHICLE_PED_IS_IN, &[me[0], me[1], 1]) }?;
                 if veh[0] == 0 { return Err("not in a vehicle".into()); }
                 unsafe { self.native(SET_ENTITY_INVINCIBLE, &[veh[0], veh[1], u64::from(on)]) }?;
@@ -798,6 +802,7 @@ impl Game {
             }
             Request::VehicleBoost => {
                 let me = unsafe { self.native(PLAYER_PED_ID, &[]) }?;
+                if me[0] == 0 { return Err("no player reference".into()); }
                 let veh = unsafe { self.native(GET_VEHICLE_PED_IS_IN, &[me[0], me[1], 1]) }?;
                 if veh[0] == 0 { return Err("not in a vehicle".into()); }
                 unsafe { self.native(SET_VEHICLE_FORWARD_SPEED, &[veh[0], veh[1], u64::from(45.0f32.to_bits()), 0]) }?;
@@ -814,7 +819,10 @@ impl Game {
             Request::InfiniteAmmo(on) => {
                 let me = unsafe { self.native(PLAYER_PED_ID, &[]) }?;
                 if me[0] == 0 { return Err("no player reference".into()); }
-                unsafe { self.native(VI_SET_PED_INFINITE_AMMO_ALL_WEAPONS, &[me[0], me[1], u64::from(on)]) }?;
+                let _ = unsafe { self.native(VI_SET_PED_INFINITE_AMMO_ALL_WEAPONS, &[me[0], me[1], u64::from(on)]) };
+                if on || !NO_RELOAD.load(Ordering::Relaxed) {
+                    let _ = unsafe { self.native(SET_PED_INFINITE_AMMO_CLIP, &[me[0], me[1], u64::from(on)]) };
+                }
                 Ok(format!("infinite ammo {}", if on { "on" } else { "off" }))
             }
             Request::NoReload(on) => {
@@ -1071,6 +1079,15 @@ impl Game {
         if INVISIBLE.load(Ordering::Relaxed) && frame % 60 == 0 {
             let _ = unsafe { self.perform(&Request::Invisible(true), frame) };
         }
+        if VEH_GOD.load(Ordering::Relaxed) && frame % 60 == 0 {
+            let _ = unsafe { self.perform(&Request::VehicleGod(true), frame) };
+        }
+        if INF_AMMO.load(Ordering::Relaxed) && frame % 60 == 0 {
+            let _ = unsafe { self.perform(&Request::InfiniteAmmo(true), frame) };
+        }
+        if NO_RELOAD.load(Ordering::Relaxed) && frame % 60 == 0 {
+            let _ = unsafe { self.perform(&Request::NoReload(true), frame) };
+        }
         if NO_TRAFFIC.load(Ordering::Relaxed) {
             let zero = u64::from(0.0f32.to_bits());
             let _ = unsafe { self.native(SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME, &[zero]) };
@@ -1152,7 +1169,11 @@ fn work_waits(frame: u64) -> bool {
                 || CLOCK_SYNC.load(Ordering::Relaxed)
                 || STAMINA.load(Ordering::Relaxed)))
         || (frame.is_multiple_of(60)
-            && (NO_RAGDOLL.load(Ordering::Relaxed) || INVISIBLE.load(Ordering::Relaxed)))
+            && (NO_RAGDOLL.load(Ordering::Relaxed)
+                || INVISIBLE.load(Ordering::Relaxed)
+                || VEH_GOD.load(Ordering::Relaxed)
+                || INF_AMMO.load(Ordering::Relaxed)
+                || NO_RELOAD.load(Ordering::Relaxed)))
         || (GOD.load(Ordering::Relaxed) && frame >= GOD_AT.load(Ordering::Relaxed) + GOD_EVERY)
         || (WORLD_ON.load(Ordering::Relaxed) && frame >= WORLD_AT.load(Ordering::Relaxed) + WORLD_EVERY)
 }

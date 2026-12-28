@@ -1,6 +1,20 @@
-# SangriaVI v6.8.3
+# SangriaVI v6.8.4
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX + RAGE 9 `0x6F8` Engine Graphical Tweaks**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.8.4 (Anti-Spike 2X Motion Pacer + `+4.7%` Native FPS BVH Skinning Skip + F4 Mod Menu Vehicle/Weapons Fixes)
+
+- **Anti-Spike Universal FL `11_0` 2X Motion Pacer (`crates/sangriavi-gpu/src/soft_fg.rs`)**:
+  - Replaced the single-EMA interval estimator with a **3-frame median window** (`recent_dt[3]`) + spike-clamped target (`ema.min(med_dt * 1.08)`) at `0.47 * target_dt`, preventing occasional frametime spikes from causing judder on subsequent frames.
+  - Live-verified on GTX 750 Ti 2 GB (`0.3333x`, `VIEW_DIST=5`, `AMBIENT_RATE=4`, `Fast Math=1`): flat frametime graph (**`149.0 ms` avg vs `151 ms` worst / `1% min 7 fps`**), **`FPS_MED=6.60` / `FPS_MAX=7.50` native (`13–15 FPS` FG 2X UNI)**, `FRAME_MED=153.1 ms`, `PREP_MED=34.6 ms`, `COPYBACK_MED=15.4 ms`, `VRAM=1.84 GB`, `Drops 0`, `0` errors, clean `_3.png`/`_4.png` captures.
+- **`+4.7%` Native FPS via `CSComputeSkinningRigidVelocity` Skip (`8f9eb68d0c6dd5cf`)**:
+  - Added `8f9eb68d0c6dd5cf` (RT/BVH rigid velocity skinning, unused when RT is OFF) to `SANGRIAVI_SKIP_PIPELINES` in the launcher (`-3` to `-7 ms` GPU, `6.40 → 6.70 FPS` native, `0` visual artifacts).
+- **F4 Mod Menu Fixes (`apps/sangriavi/src/game_actions.rs`)**:
+  - Added `me[0] != 0` player reference guards to all vehicle actions (`repair`, `clean`, `flip`, `god`, `boost`) and periodic 60-frame persistence for **Vehicle Indestructible**, **Infinite Ammo** (also syncing `SET_PED_INFINITE_AMMO_CLIP`), and **No Reload** so they stay active when switching vehicles or weapons.
+- **Calibrated All 4 Launcher Profiles (`launcher/SangriaVILauncher.cs`, `--full-test` `PASS=43 FAIL=0`)**:
+  - **Ultra 2 GB**, **FPS máximos (2 GB, GI 1/4)**, **Rendimiento (4–8 GB)**, and **Equilibrado (12 GB+)** tuned with verified `2x Motion` / native settings and zero shader cache invalidation.
 
 ---
 

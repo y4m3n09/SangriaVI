@@ -376,6 +376,8 @@ impl Pacer {
                 let mut st = lock.lock().unwrap_or_else(|e| e.into_inner());
                 let mut last_gpu_done: Option<Instant> = None;
                 let mut gpu_ema_ms: f64 = 0.0;
+                let mut recent_dt: [f64; 3] = [0.0; 3];
+                let mut recent_n: usize = 0;
                 let mut paced_count: u64 = 0;
                 loop {
                     if st.stop {
@@ -405,17 +407,28 @@ impl Pacer {
                             }
                         }
                         let gpu_now = Instant::now();
+                        let mut target_dt = gpu_ema_ms;
                         if let Some(prev_gpu) = last_gpu_done {
                             let dt_ms = gpu_now.duration_since(prev_gpu).as_secs_f64() * 1000.0;
                             let clamped = dt_ms.clamp(8.0, 500.0);
-                            if gpu_ema_ms <= 0.0 {
-                                gpu_ema_ms = clamped;
+                            recent_dt[recent_n % 3] = clamped;
+                            recent_n = recent_n.saturating_add(1);
+                            let med_dt = if recent_n >= 3 {
+                                let mut s = recent_dt;
+                                s.sort_by(|a, b| a.total_cmp(b));
+                                s[1]
                             } else {
-                                gpu_ema_ms = gpu_ema_ms * 0.75 + clamped * 0.25;
+                                clamped
+                            };
+                            if gpu_ema_ms <= 0.0 {
+                                gpu_ema_ms = med_dt;
+                            } else {
+                                gpu_ema_ms = gpu_ema_ms * 0.70 + med_dt * 0.30;
                             }
+                            target_dt = gpu_ema_ms.min(med_dt * 1.08);
                         }
                         last_gpu_done = Some(gpu_now);
-                        let half_ms = (gpu_ema_ms * 0.48).clamp(8.0, 200.0);
+                        let half_ms = (target_dt * 0.47).clamp(6.0, 180.0);
                         if let Some(job) = st.pending.as_mut() {
                             job.due = Some(gpu_now + Duration::from_secs_f64(half_ms / 1000.0));
                         }
