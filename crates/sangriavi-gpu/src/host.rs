@@ -434,24 +434,20 @@ pub(crate) fn resident(device: &ID3D12Device, object: &impl Interface) -> window
 /// Times, microseconds and the longest of [`resident`].
 static RESIDENT: [std::sync::atomic::AtomicU64; 3] = [const { std::sync::atomic::AtomicU64::new(0) }; 3];
 
-/// Sets WDDM residency priority on `object` for `<= 3 GiB` VRAM GPUs (`SANGRIAVI_RESIDENCY_PRIORITY=0` disables).
-/// Pins active render targets, depth targets, UAVs, and mesh buffers (`HIGH`) inside local GDDR5 while letting
-/// cold 64 MiB texture pool slabs (`LOW`) spill cleanly to system RAM instead of evicting the G-buffer over PCIe.
+/// Sets WDDM residency priority on `object` when explicitly opted in (`SANGRIAVI_RESIDENCY_PRIORITY=1`).
+/// Off by default: on overfull 2-4 GB GPUs, lowering texture-pool slab priority (`LOW`) forces WDDM to
+/// evict hot active textures over PCIe while pinning cold render targets (`HIGH`), hurting GPU frametime
+/// (`v683_res_prio_0`: GPU_MED 92.2 -> 68.9 ms, FPS_MED 5.90 -> 6.70 with Windows LRU default).
 pub(crate) fn set_residency_priority(device: &ID3D12Device, object: &impl Interface, high: bool) {
     static ENABLED: OnceLock<bool> = OnceLock::new();
     let on = *ENABLED.get_or_init(|| {
-        if std::env::var_os("SANGRIAVI_RESIDENCY_PRIORITY").is_some_and(|v| v == "0") {
-            return false;
-        }
-        let budget = host().and_then(|h| h.video_memory()).map(|[b, ..]| b);
-        let low_vram = budget.is_some_and(|b| b > 0 && b <= (3 << 30));
-        if low_vram {
+        let asked = std::env::var_os("SANGRIAVI_RESIDENCY_PRIORITY").is_some_and(|v| v == "1");
+        if asked {
             tracing::info!(
-                vram_budget_mb = budget.unwrap_or(0) >> 20,
-                "WDDM residency priority active: HIGH for RTs/DSVs/UAVs/mesh buffers, LOW for texture pool slabs (SANGRIAVI_RESIDENCY_PRIORITY=0 disables)"
+                "WDDM residency priority active (SANGRIAVI_RESIDENCY_PRIORITY=1): HIGH for RTs/DSVs/UAVs/mesh buffers, LOW for texture pool slabs"
             );
         }
-        low_vram
+        asked
     });
     if !on {
         return;

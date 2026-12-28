@@ -5356,6 +5356,9 @@ impl Shadow {
             return 0;
         }
         let merged = put_changed(start + at, &was, title);
+        if merged > 0 && self.len >= (120 << 20) {
+            crate::draw::note_cull_write(at as u64, n as u64);
+        }
         merged
     }
 
@@ -6714,6 +6717,9 @@ impl Shadow {
         // lands.
         let merged =
             unsafe { crate::land::piece(self.start as usize + at, self.data.add(at), held.add(at), &[(0, n)], false, notes, self) };
+        if merged > 0 && self.len >= (120 << 20) {
+            crate::draw::note_cull_write(at as u64, n as u64);
+        }
         merged
     }
 

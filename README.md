@@ -1,6 +1,22 @@
-# SangriaVI v6.8.2
+# SangriaVI v6.8.3
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX + RAGE 9 `0x6F8` Engine Graphical Tweaks**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.8.3 (`+15%` to `+33%` Native FPS: Adaptive 64 KiB `CULL_ZONES` + WDDM Residency Priority Default-OFF)
+
+- **`SANGRIAVI_CULL_ADAPTIVE` Default-ON (`-87%` CPU Snapshot Bytes, `COPYBACK` Cut in Half)**:
+  - Added a lock-free 384-bit (`[AtomicU64; 6]`) active 64 KiB block tracker over the 3 `CULL_ZONES` (`22 MiB`) in `crates/sangriavi-gpu/src/draw.rs` and `crates/sangriavi-gpu/src/shadow.rs`. Probes all 3 bands on startup (frames `< 16`) and every 32nd frame; on the other 31/32 frames it only declares active 64 KiB blocks (`±1` neighbor margin). Opt out with `SANGRIAVI_CULL_ADAPTIVE=0`.
+  - Cuts CPU snapshotted MB/frame from **`56.2 MB` (`12.4 ms`) → `6.1–8.5 MB` (`1.6–1.8 ms`)** and `COPYBACK_MED` from **`27.5–32.2 ms` → `11.1–14.4 ms`** (`0` visual artifacts, `Drops 0`).
+- **`SANGRIAVI_RESIDENCY_PRIORITY` Default-OFF (`VRAM 2.01 → 1.93 GB`, Cleaner WDDM Paging on 2 GB GPUs)**:
+  - Lowered/custom WDDM residency priorities could cause Windows to evict hot active textures over PCIe on overfull 2 GB GPUs while pinning cold targets (inspired by Shiraz's 4 GB finding). Now defaults to **OFF** (Windows default priorities; opt in with `SANGRIAVI_RESIDENCY_PRIORITY=1`).
+- **Combined Live 3D Verification on GTX 750 Ti 2 GB (`Ultra 2 GB` `0.5x`, `Fast Math=1`, `0` Errors/Panics/Artifacts, `Drops 0`)**:
+  - **`FPS_MED`**: `5.0–5.1` (`v6.8.2`) → **`5.80–6.70`** (`FPS_MAX=6.80`, **`+15%` to `+33%` native FPS** = **`11–15 FPS` FG 2X UNI**, `1% min 6 fps`).
+  - **`GPU_MED`**: `77.5–98.4 ms` → **`68.9–91.6 ms`** (`70.5 ms` @ 1389 draws) | **`PREP_MED`**: `41.2 ms` | **`COPYBACK_MED`**: `11.1–14.4 ms` | **`VRAM`**: **`1.93 / 1.69 GB`**.
+  - Zero shader translation key changes (existing `Fast Math` cache `521fe754cfcd7b0f` remains 100% valid).
+- Includes all `v6.8.2` fixes (`SANGRIAVI_CULL_SUBRANGE` default-ON, `DispatchMesh` `!mesh_as_compute()` crash guard), `v6.8.1` (`SANGRIAVI_WC_NO_BACK_MIN_KB=256`), `v6.8.0` RAGE 9 `0x6F8` Engine Graphical Tweaks, Darner `light.rs` RT-off skips, 4 GB / 8 GB VRAM profile fixes, and `v6.7.3` AMD Radeon Wave64 fix.
+- **Launcher `--full-test`**: **`PASS=43 FAIL=0`**.
 
 ---
 

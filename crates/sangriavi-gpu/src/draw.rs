@@ -3537,10 +3537,7 @@ impl State {
             s.refresh(list, a, len);
             if writes {
                 if is_culler {
-                    let start = s.span().0;
-                    for &(off, zlen) in &CULL_ZONES {
-                        s.gpu_writes(list, start + off, zlen);
-                    }
+                    culler_gpu_writes(s, list);
                 } else {
                     s.gpu_writes(list, a, len);
                 }
@@ -8096,6 +8093,93 @@ pub(crate) fn with_test_written_cast_source<R>(source: This, run: impl FnOnce() 
 /// `SANGRIAVI_CULL_SUBRANGE=0` restores the whole range. Answer cached per
 /// pipeline: the program-name scan is not cheap to repeat per binding.
 const CULL_ZONES: [(u64, u64); 3] = [(71 << 20, 6 << 20), (87 << 20, 10 << 20), (107 << 20, 6 << 20)];
+const CULL_BLOCK: u64 = 64 << 10;
+/// Total 64 KiB blocks across the 3 `CULL_ZONES` (96 + 160 + 96 = 352 <= 384 = 6 * 64).
+const CULL_ZONE_BASE: [usize; 3] = [0, 96, 256];
+const CULL_ZONE_BLOCKS: [usize; 3] = [96, 160, 96];
+static CULL_ACTIVE_BITS: [std::sync::atomic::AtomicU64; 6] =
+    [const { std::sync::atomic::AtomicU64::new(0) }; 6];
+static CULL_ACTIVE_SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn cull_adaptive_on() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("SANGRIAVI_CULL_ADAPTIVE").is_none_or(|v| v != "0"))
+}
+
+/// Records that the GPU actually wrote modified bytes at `[off, off + len)` inside a large
+/// (>= 120 MiB) batch-culler output buffer, marking those 64 KiB blocks (plus +/-1 neighbor)
+/// active for adaptive `CULL_ZONES` narrowing (`SANGRIAVI_CULL_ADAPTIVE`).
+pub(crate) fn note_cull_write(off: u64, len: u64) {
+    if len == 0 || !cull_adaptive_on() {
+        return;
+    }
+    let end = off.saturating_add(len);
+    for (zi, &(zoff, zlen)) in CULL_ZONES.iter().enumerate() {
+        let zend = zoff + zlen;
+        if end <= zoff || off >= zend {
+            continue;
+        }
+        let lo = off.max(zoff) - zoff;
+        let hi = (end.min(zend) - zoff).saturating_sub(1);
+        let b0 = ((lo / CULL_BLOCK) as usize).saturating_sub(1);
+        let b1 = ((hi / CULL_BLOCK) as usize + 1).min(CULL_ZONE_BLOCKS[zi] - 1);
+        let base = CULL_ZONE_BASE[zi];
+        for b in b0..=b1 {
+            let idx = base + b;
+            CULL_ACTIVE_BITS[idx >> 6].fetch_or(1u64 << (idx & 63), Ordering::Relaxed);
+        }
+        CULL_ACTIVE_SEEN.store(true, Ordering::Relaxed);
+    }
+}
+
+/// Declares batch-culler GPU write ranges on `shadow`: full `CULL_ZONES` on probe frames
+/// (first 16 frames or every 32nd frame) and only the active 64 KiB sub-spans on the other
+/// 31/32 frames (`SANGRIAVI_CULL_ADAPTIVE=0` restores static `CULL_ZONES`).
+fn culler_gpu_writes(shadow: &std::sync::Arc<crate::shadow::Shadow>, list: &HostList) {
+    let start = shadow.span().0;
+    let frame = crate::frame::current();
+    let probe = !cull_adaptive_on()
+        || !CULL_ACTIVE_SEEN.load(Ordering::Relaxed)
+        || frame < 16
+        || frame.is_multiple_of(32);
+    if probe {
+        for &(off, zlen) in &CULL_ZONES {
+            shadow.gpu_writes(list, start + off, zlen);
+        }
+        return;
+    }
+    let bits: [u64; 6] = std::array::from_fn(|i| CULL_ACTIVE_BITS[i].load(Ordering::Relaxed));
+    let mut emitted = false;
+    for (zi, &(zoff, _)) in CULL_ZONES.iter().enumerate() {
+        let base = CULL_ZONE_BASE[zi];
+        let count = CULL_ZONE_BLOCKS[zi];
+        let mut b = 0usize;
+        while b < count {
+            let idx = base + b;
+            if (bits[idx >> 6] >> (idx & 63)) & 1 == 0 {
+                b += 1;
+                continue;
+            }
+            let run_start = b;
+            while b < count {
+                let i2 = base + b;
+                if (bits[i2 >> 6] >> (i2 & 63)) & 1 == 0 {
+                    break;
+                }
+                b += 1;
+            }
+            let off = zoff + (run_start as u64) * CULL_BLOCK;
+            let len = ((b - run_start) as u64) * CULL_BLOCK;
+            shadow.gpu_writes(list, start + off, len);
+            emitted = true;
+        }
+    }
+    if !emitted {
+        for &(off, zlen) in &CULL_ZONES {
+            shadow.gpu_writes(list, start + off, zlen);
+        }
+    }
+}
 
 fn culler_subrange(pipeline: usize) -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -8159,10 +8243,7 @@ pub(crate) fn readable_by(pipeline: usize, list: &HostList, kind: ResourceType, 
                 // SangriaVI: the cullers only write a few bands of their
                 // output copy; declare just those (the refresh above is whole).
                 if culler_subrange(pipeline) {
-                    let start = shadow.span().0;
-                    for &(off, zlen) in &CULL_ZONES {
-                        shadow.gpu_writes(list, start + off, zlen);
-                    }
+                    culler_gpu_writes(&shadow, list);
                 } else {
                     shadow.gpu_writes(list, address, len);
                 }
