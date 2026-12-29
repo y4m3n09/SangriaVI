@@ -1,6 +1,16 @@
-# SangriaVI v6.8.5
+# SangriaVI v6.8.6
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX + RAGE 9 `0x6F8` Engine Graphical Tweaks**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.8.6 (`+7%` Native FPS Record on 2 GB GPUs: Ropes & Secondary Particles Shader Skip)
+
+- **Ropes & Secondary Particles Shader Skip (`SANGRIAVI_SKIP_SHADER_NAMES`)**:
+  - Added 7 verified non-essential rope/particle shaders (`VS_RopeTransformD`, `PS_DeferredTextured_7def2133`, `ptfx_VS_aba1527f`, `ptfx_PS_nolocallights_aba1527f`, `ptfx_CS_PreRenderSprite`, `CS_UpdateParticles`, `CS_DrawBatch`) to the RT-OFF low-VRAM skip list in `launcher/SangriaVILauncher.cs`.
+  - Live-verified on GTX 750 Ti 2 GB (`0.3333x`, `VIEW_DIST=5`, `AMBIENT_RATE=4`, `Fast Math=1`): **`FPS_MED` `6.70–6.90 → 7.30` native (`7.96` avg / `16.20` max = `14–16 FPS` FG 2X UNI)**, **`FRAME_MED` `145.5–151.0 ms → 137.3 ms` (`-8` to `-13 ms`)**, **`PREP_MED` `26.3 ms`**, **`GPU_MED` `66.2 ms`**, **`COPYBACK_MED` `13.9 ms`**, **`1% min 7 fps` flat**, `VRAM 1.77–1.79 GB`, `Drops 0`, `0` errors, clean `_3.png`/`_4.png` captures.
+- **Launcher `--full-test`**: `PASS=43 FAIL=0` (C# 5).
+- Includes all `v6.8.5` gains (`-11 ms` RT/BVH velocity shader family skip, opt-in Drive-Off FG toggle, opt-in `SANGRIAVI_EXTRA_TWEAKS`), `v6.8.4` (Anti-Spike 2X Motion pacer, F4 Mod Menu fixes), `v6.8.3`, `v6.8.2`, `v6.8.1`, `v6.8.0`, and `v6.7.3`.
 
 ---
 
