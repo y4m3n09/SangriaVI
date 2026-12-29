@@ -444,6 +444,9 @@ impl Kbm {
         if wanted != self.driving {
             self.driving = wanted;
             DRIVING.store(wanted, Ordering::Relaxed);
+            // SangriaVI: mirror the driving state to the GPU presenter so `SANGRIAVI_SOFT_FG_DRIVE_OFF=1` can bypass
+            // Soft FG (raw low-latency frames) while driving. Default off; the presenter never reads this unless opted in.
+            sangriavi_gpu::PLAYER_DRIVING.store(wanted, Ordering::Relaxed);
             self.latched = self.latched.either(&down.only(changes));
             self.settle_until = now + self.config.settle;
             tracing::info!(

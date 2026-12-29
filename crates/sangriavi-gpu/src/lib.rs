@@ -66,6 +66,10 @@ pub static SETTINGS_MENU_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic
 /// SangriaVI: the game window holds the mouse for mouse look (sangriavi-hle `gameinput`): its window procedures hide the
 /// cursor over the client area while this is set.
 pub static MOUSE_CAPTURED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// SangriaVI: whether the player is on the driving controls right now (sangriavi-hle `gameinput` sets it beside its
+/// own driving table). With `SANGRIAVI_SOFT_FG_DRIVE_OFF=1` the presenter bypasses Soft FG while this is set, showing
+/// raw low-latency frames while driving instead of interpolated ones. Default false; the bypass is opt-in.
+pub static PLAYER_DRIVING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 pub mod aspect;
 #[cfg(windows)]
 pub mod streamline;

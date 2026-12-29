@@ -14134,7 +14134,7 @@ impl Host {
             } else {
                 (placed.width, placed.height, format)
             };
-            let soft_fg_mode = if !read_now && crate::soft_fg::active() {
+            let soft_fg_mode = if !read_now && crate::soft_fg::active() && !crate::soft_fg::drive_bypass_active() {
                 let need_new = p
                     .soft_fg
                     .as_ref()

@@ -87,8 +87,38 @@ pub(crate) fn active() -> bool {
     mode() != 0 && !crate::fg::active() && !crate::fsr::live_swap_chain()
 }
 
+/// Whether `SANGRIAVI_SOFT_FG_DRIVE_OFF=1` asked the presenter to bypass frame generation while the player is on the
+/// driving controls (raw low-latency frames instead of interpolated ones). Parsed once; default off, so the normal
+/// 2x Motion path is never touched unless the user opts in.
+static DRIVE_OFF: AtomicU32 = AtomicU32::new(u32::MAX);
+
+fn drive_off_requested() -> bool {
+    let cur = DRIVE_OFF.load(Ordering::Relaxed);
+    if cur != u32::MAX {
+        return cur != 0;
+    }
+    let on = std::env::var("SANGRIAVI_SOFT_FG_DRIVE_OFF")
+        .ok()
+        .is_some_and(|v| matches!(v.trim(), "1" | "on" | "ON" | "true"));
+    DRIVE_OFF.store(u32::from(on), Ordering::Relaxed);
+    if on {
+        tracing::info!("Soft FG drive bypass enabled (SANGRIAVI_SOFT_FG_DRIVE_OFF=1): raw frames while driving");
+    }
+    on
+}
+
+/// True when frame generation should be skipped for this frame: the opt-in drive bypass is on AND the player is on
+/// the driving controls right now. False (never bypass) unless both hold, so the default path is untouched.
+pub(crate) fn drive_bypass_active() -> bool {
+    drive_off_requested() && crate::PLAYER_DRIVING.load(Ordering::Relaxed)
+}
+
 /// Frames shown per rendered frame for F3 HUD / FPS line / window title.
 pub(crate) fn shown_per_frame() -> Option<u32> {
+    // While the opt-in drive bypass is showing raw frames, the true rate is the native one (no 2x).
+    if drive_bypass_active() {
+        return None;
+    }
     (active() && RUNNING.load(Ordering::Relaxed)).then_some(2)
 }
 

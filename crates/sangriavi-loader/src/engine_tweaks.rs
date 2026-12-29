@@ -25,6 +25,47 @@ use crate::hooks;
 /// Environment variable selecting the engine settings block tweak tier (`off`, `low`, `ultra_low`).
 pub(crate) const ENGINE_TWEAKS_ENV: &str = "SANGRIAVI_ENGINE_TWEAKS";
 
+/// Environment variable selecting extra verified tweaks on top of any tier, a
+/// comma-separated list of: `mb` (the title's motion blur off, matching the
+/// motion-blur shaders already skipped), `decor` (decoration textures at half
+/// resolution), `texdist` (texture detail distances halved: detail drops
+/// sooner, less texture bandwidth), `cull` (object detail distance halved and
+/// small objects culled below 1.0), `lens` (lens flares at quarter
+/// resolution), `time` (time-of-day quality low). Needs
+/// `SANGRIAVI_ENGINE_TWEAKS` on (the hook is only installed then).
+///
+/// Offsets verified for build `1.0.2.1` in TrustNo1/Darner
+/// `crates/darner-game/src/settings.rs` (GPL-3.0-or-later), fields our table
+/// did not patch yet; nothing here overlaps the offsets patched above.
+pub(crate) const EXTRA_TWEAKS_ENV: &str = "SANGRIAVI_EXTRA_TWEAKS";
+
+/// Bit flags of [`EXTRA_TWEAKS_ENV`].
+const X_MB: u8 = 1;
+const X_DECOR: u8 = 2;
+const X_TEXDIST: u8 = 4;
+const X_CULL: u8 = 8;
+const X_LENS: u8 = 16;
+const X_TIME: u8 = 32;
+
+/// Active extra tweaks ([`EXTRA_TWEAKS_ENV`]).
+static EXTRA: AtomicU8 = AtomicU8::new(0);
+
+fn parse_extra(val: &str) -> u8 {
+    let mut flags = 0u8;
+    for token in val.split(',') {
+        flags |= match token.trim().to_ascii_lowercase().as_str() {
+            "mb" | "motionblur" | "motion_blur" => X_MB,
+            "decor" | "decoration" => X_DECOR,
+            "texdist" | "texture_distance" => X_TEXDIST,
+            "cull" | "cull_small" => X_CULL,
+            "lens" | "lensflares" => X_LENS,
+            "time" | "timecycle" => X_TIME,
+            _ => 0,
+        };
+    }
+    flags
+}
+
 const APPLY_RVA: usize = 0x1D7_0C40;
 /// `push r15; push r14; push r13; push r12; push rsi; push rdi; push rbp; push rbx` (12 bytes, no RIP-rel).
 const APPLY_ENTRY: [u8; 12] = [0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53];
@@ -120,6 +161,31 @@ unsafe fn patch_settings_block(block: *mut u8, mode: u8) {
             write_i32(block, 0x610, 0); // weapon_texture_limit = low
             write_f32(block, 0x614, 0.0); // world_height_shadow_quality = 0
         }
+
+        // Extra verified tweaks (`SANGRIAVI_EXTRA_TWEAKS`), on top of any tier.
+        let extra = EXTRA.load(Ordering::Relaxed);
+        if extra & X_MB != 0 {
+            write_bool(block, 0x56c, false); // motion_blur = off (the motion-blur shaders are skipped anyway)
+        }
+        if extra & X_DECOR != 0 {
+            write_i32(block, 0x504, 1); // decoration_texture_shift = 1 (decorations at half resolution)
+        }
+        if extra & X_TEXDIST != 0 {
+            write_f32(block, 0x528, 0.5); // texture_distance_all = 0.5
+            write_f32(block, 0x538, 0.5); // texture_distance_buildings = 0.5
+            write_f32(block, 0x53c, 0.5); // texture_distance_objects = 0.5
+            write_f32(block, 0x548, 0.5); // texture_distance_distant = 0.5
+        }
+        if extra & X_CULL != 0 {
+            write_f32(block, 0x524, 0.5); // object_detail_distance = 0.5
+            write_f32(block, 0x55c, 1.0); // small_cull_threshold = 1.0 (small objects not drawn)
+        }
+        if extra & X_LENS != 0 {
+            write_i32(block, 0x568, 2); // lens_flares_screen_res_div_exponent = 2 (quarter resolution)
+        }
+        if extra & X_TIME != 0 {
+            write_i32(block, 0x61c, 0); // timecycle_quality = low
+        }
     }
 }
 
@@ -165,6 +231,16 @@ pub(crate) unsafe fn install(base: usize, hash: &blake3::Hash) -> bool {
     let mode = parse_mode();
     if mode == 0 {
         return false;
+    }
+    if let Ok(val) = std::env::var(EXTRA_TWEAKS_ENV) {
+        let extra = parse_extra(&val);
+        if extra != 0 {
+            EXTRA.store(extra, Ordering::Release);
+            tracing::info!(
+                extra = format_args!("{:08b}", extra),
+                "engine_tweaks: extra verified tweaks active (SANGRIAVI_EXTRA_TWEAKS)"
+            );
+        }
     }
 
     let target = (base + APPLY_RVA) as *mut u8;

@@ -1,6 +1,20 @@
-# SangriaVI v6.8.4
+# SangriaVI v6.8.5
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX + RAGE 9 `0x6F8` Engine Graphical Tweaks**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.8.5 (`-11 ms` / `-14%` GPU Time via RT/BVH Velocity Shader Family Skip + Opt-In Drive-Off Frame Gen Toggle)
+
+- **`-11 ms` (`-14%`) GPU Time via RT/BVH Velocity Shader Family Skip (`SANGRIAVI_SKIP_SHADER_NAMES`)**:
+  - Extended the verified `CSComputeSkinningRigidVelocity` skip to the full RT/BVH skinning velocity family (`CSComputeSkinningDefaultVelocity`, `CSComputeSkinningPedVelocity`, `CSComputeSkinningPedBlendShapesSecMotionVelocity`, `CSComputeSkinningDeformableRigidVelocity`), which is dead work when Ray Tracing is OFF.
+  - Live-verified across 2 passes on GTX 750 Ti 2 GB (`0.3333x`, `VIEW_DIST=5`, `AMBIENT_RATE=4`, `Fast Math=1`): **`GPU_MED` `78.5 ms → 66.2–69.0 ms` (`-11 ms`)**, **`FPS_MED` `6.50 → 6.70–6.90` native (`14–15 FPS` FG 2X UNI)**, **`FRAME_MED` `154.4 → 145.5–151.0 ms`**, **`1% min` `4–5 fps → 7 fps`**, `VRAM 1.77 GB`, `Drops 0`, `0` errors, clean `_3.png`/`_4.png` captures.
+- **Opt-In Drive-Off Frame Gen (`SANGRIAVI_SOFT_FG_DRIVE_OFF=1`, Default OFF)**:
+  - Mirrors `PLAYER_DRIVING` from `sangriavi-hle` (`kbm.rs`) into `sangriavi-gpu` (`soft_fg.rs`, `host.rs`) so players who want lower steering input latency while driving can automatically bypass 2X Motion interpolation in vehicles and re-enable it on foot.
+  - Exposed as **"Soltar FG al conducir"** / **"Drop FG while driving"** in `launcher/SangriaVILauncher.cs` (`--full-test` `PASS=43 FAIL=0`).
+- **Opt-In Experimental `0x6F8` Tweaks (`SANGRIAVI_EXTRA_TWEAKS`, Default OFF)**:
+  - Added optional Darner-verified `0x6F8` RAGE 9 knobs (`mb,decor,texdist,cull,lens,time`, GPL-3.0 credited) in `crates/sangriavi-loader/src/engine_tweaks.rs` behind `SANGRIAVI_EXTRA_TWEAKS` (kept default OFF as they were neutral on 2 GB GPUs).
+- Includes all `v6.8.4` fixes (Anti-Spike 2X Motion pacer, F4 Mod Menu vehicle/weapons fixes, calibrated 4 launcher profiles), `v6.8.3` (`SANGRIAVI_CULL_ADAPTIVE` + WDDM Residency Priority default-OFF), `v6.8.2` (`SANGRIAVI_CULL_SUBRANGE` + `DispatchMesh` crash guard), `v6.8.1`, `v6.8.0`, and `v6.7.3`.
 
 ---
 
