@@ -187,7 +187,7 @@ namespace SangriaVI
             ApplyAutoHardwareState();
             LoadConfig();
 
-            Title = "SANGRIAVI v6.8.6 — Launcher";
+            Title = "SANGRIAVI v6.8.7 — Launcher";
             try
             {
                 string exeSelf = System.Reflection.Assembly.GetExecutingAssembly().Location;
@@ -889,7 +889,7 @@ namespace SangriaVI
             var titleBar = new Grid { Background = BgWindow };
             var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
             titleLeft.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Crimson, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.6", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
+            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.7", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
             titleBar.Children.Add(titleLeft);
 
             var captionBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
@@ -939,7 +939,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.8.6", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.8.7", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -1984,7 +1984,7 @@ namespace SangriaVI
             {
                 string full = Path.Combine(_root, gf);
                 bool exists = File.Exists(full);
-                string badge = exists ? string.Format("OK ({0:0.0} KB)", new FileInfo(full).Length / 1024.0) : T("FALTA");
+                string badge = exists ? string.Format("OK ({0:0.0} KB)", new FileInfo(full).Length / 1024.0) : T("OPCIONAL");
                 addRt(string.Format(T("Iconos Prompts: {0}"), gf), exists, badge, full);
             }
 
@@ -1994,7 +1994,7 @@ namespace SangriaVI
             string toolPy = Path.Combine(_root, @"tools\prompt_glyph_movies.py");
 
             addRt(T("Motor SangriaVI (sangriavi.exe)"), File.Exists(GetSangriaExe()), File.Exists(GetSangriaExe()) ? "OK" : T("FALTA"), GetSangriaExe());
-            addRt(T("Generador de iconos (prompt_glyph_movies.py)"), File.Exists(toolPy), File.Exists(toolPy) ? "OK" : T("FALTA"), toolPy);
+            addRt(T("Generador de iconos (prompt_glyph_movies.py)"), File.Exists(toolPy), File.Exists(toolPy) ? "OK" : T("OPCIONAL"), toolPy);
             addRt("Direct3D 12 Runtime (Windows)", File.Exists(d3d12Path), File.Exists(d3d12Path) ? "OK" : T("FALTA"), d3d12Path);
             addRt("Microsoft DXIL Validator (dxil.dll)", File.Exists(dxilPath), File.Exists(dxilPath) ? "OK" : T("OPCIONAL"), dxilPath);
             addRt(T("Banco de shaders PSO (sangriavi-shader-dump)"), Directory.Exists(dumpPath), Directory.Exists(dumpPath) ? "OK" : T("OPCIONAL"), dumpPath);
@@ -2516,7 +2516,7 @@ namespace SangriaVI
                 check("Env: Custom Shader Cache Folder", envCache["SANGRIAVI_CACHE_DIR"] == @"E:\CustomSangriaCache", envCache["SANGRIAVI_CACHE_DIR"]);
                 _cacheDir = "";
                 ApplyPreset(0);
-                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.8.6 restored (0.5x crisp + FG 2x)");
+                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.8.7 restored (0.5x crisp + FG 2x)");
 
                 // 8. Language selector (Español / English)
                 SetLanguage(1);
@@ -2609,9 +2609,17 @@ namespace SangriaVI
             string maxWave = GpuVendor == "AMD" ? "64" : "32";
             string cmd;
             if (mode == "warm")
+            {
                 // With Fast Math off, do NOT set SANGRIAVI_FAST_MATH here either, so warm fills the same
                 // unset-key cache that the game will use. Match GPU wave width (64 on AMD, 32 on NVIDIA).
-                cmd = string.Format("$env:SANGRIAVI_DATA_DIR='{0}\\SangriaVI\\data'; $env:SANGRIAVI_CACHE_DIR='{5}'; $env:SANGRIAVI_NO_BARYCENTRICS='{1}'; {4}$env:SANGRIAVI_HOST_MAX_WAVE='{6}'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{2}' warm --jobs {3}", local, _noBary ? "1" : "0", bin, _compileJobs, _fastMath ? "$env:SANGRIAVI_FAST_MATH='1'; " : "", cacheDir, maxWave);
+                string doneMsg = _lang == "en"
+                    ? "=== DONE! SHADERS COMPILED - YOU CAN CLOSE THIS WINDOW AND CLICK PLAY ==="
+                    : "=== LISTO! SHADERS COMPILADOS - YA PUEDES CERRAR ESTA VENTANA Y PULSAR JUGAR ===";
+                string failMsg = _lang == "en"
+                    ? "=== FINISHED WITH ERRORS - Scroll up (if 0 shaders, click Play once first) ==="
+                    : "=== TERMINADO CON ERRORES - Revisa arriba (si salen 0 shaders, pulsa Jugar una vez antes) ===";
+                cmd = string.Format("$env:SANGRIAVI_DATA_DIR='{0}\\SangriaVI\\data'; $env:SANGRIAVI_CACHE_DIR='{5}'; $env:SANGRIAVI_NO_BARYCENTRICS='{1}'; {4}$env:SANGRIAVI_HOST_MAX_WAVE='{6}'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{2}' warm --jobs {3}; Write-Host ''; if ($LASTEXITCODE -eq 0) {{ Write-Host '{7}' -ForegroundColor Green }} else {{ Write-Host '{8}' -ForegroundColor Yellow }}", local, _noBary ? "1" : "0", bin, _compileJobs, _fastMath ? "$env:SANGRIAVI_FAST_MATH='1'; " : "", cacheDir, maxWave, doneMsg, failMsg);
+            }
             else if (mode == "dxil")
                 cmd = string.Format("$env:SANGRIAVI_NO_BARYCENTRICS='1'; $env:SANGRIAVI_HOST_MAX_WAVE='{3}'; $env:SANGRIAVI_MESH_COMPUTE='1'; & '{0}' translate --validate --jobs {1} '{2}'", bin, _compileJobs, gameDir, maxWave);
             else

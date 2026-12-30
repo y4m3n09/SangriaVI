@@ -1,6 +1,17 @@
-# SangriaVI v6.8.6
+# SangriaVI v6.8.7
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX + RAGE 9 `0x6F8` Engine Graphical Tweaks**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.8.7 (Launcher UX Fixes: Clear Shader Warm Completion Banner + Optional Prompt Glyph Badges)
+
+- **Clear Shader Compiler (`warm`) Completion Banner (`launcher/SangriaVILauncher.cs`)**:
+  - Added a clear green banner in Spanish/English when `sangriavi warm` completes successfully (`=== DONE! SHADERS COMPILED - YOU CAN CLOSE THIS WINDOW AND CLICK PLAY ===`), preventing users from thinking the PowerShell window hung when it returns to `PS>`. On error, prints a yellow hint reminding users to click *Play* once first if `0` shaders were found.
+- **PC Setup Clarity (`launcher/SangriaVILauncher.cs`)**:
+  - Changed missing `pc_prompt_glyphs.gfx`, `ps_prompt_glyphs.gfx`, `ps_live_prompt_glyphs.gfx`, and `prompt_glyph_movies.py` badges from `MISSING` / `FALTA` to **`OPTIONAL` / `OPCIONAL`**, keeping `MISSING` strictly for required binaries (`sangriavi.exe` and Direct3D 12 Runtime).
+- **Launcher `--full-test`**: `PASS=43 FAIL=0` (C# 5).
+- Includes all `v6.8.6` performance gains (`7.30 FPS_MED` native / `14–16 FPS` FG 2X UNI on GTX 750 Ti 2 GB via ropes & secondary particles skip), `v6.8.5` (`-11 ms` RT/BVH velocity skip + Drive-Off FG toggle), `v6.8.4`, `v6.8.3`, `v6.8.2`, `v6.8.1`, `v6.8.0`, and `v6.7.3`.
 
 ---
 
