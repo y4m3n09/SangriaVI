@@ -181,7 +181,7 @@ pub(crate) fn match_d3d12_core() {
         if windows_build().is_some_and(|build| build < 22000) {
             eprintln!(
                 "Windows 10: Direct3D 12 here stops at shader model 6.5, and the translated shaders need 6.6. \
-                 Without {} the game's pipelines are refused: d3d12\\Get-D3D12.cmd fetches Microsoft's runtime once.",
+                 Without {} the game's pipelines are refused: run Get-D3D12.cmd beside sangriavi.exe once to fetch Microsoft's runtime.",
                 core.display()
             );
         }

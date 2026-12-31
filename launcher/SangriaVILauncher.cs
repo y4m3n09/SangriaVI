@@ -187,7 +187,7 @@ namespace SangriaVI
             ApplyAutoHardwareState();
             LoadConfig();
 
-            Title = "SANGRIAVI v6.8.7 — Launcher";
+            Title = "SANGRIAVI v6.8.8 — Launcher";
             try
             {
                 string exeSelf = System.Reflection.Assembly.GetExecutingAssembly().Location;
@@ -889,7 +889,7 @@ namespace SangriaVI
             var titleBar = new Grid { Background = BgWindow };
             var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
             titleLeft.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Crimson, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.7", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
+            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.8", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
             titleBar.Children.Add(titleLeft);
 
             var captionBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
@@ -939,7 +939,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.8.7", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.8.8", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -1994,6 +1994,26 @@ namespace SangriaVI
             string toolPy = Path.Combine(_root, @"tools\prompt_glyph_movies.py");
 
             addRt(T("Motor SangriaVI (sangriavi.exe)"), File.Exists(GetSangriaExe()), File.Exists(GetSangriaExe()) ? "OK" : T("FALTA"), GetSangriaExe());
+            string exeDir = Path.GetDirectoryName(GetSangriaExe()) ?? _root;
+            string agilityDll = Path.Combine(Path.Combine(exeDir, "D3D12"), "D3D12Core.dll");
+            bool isWin10 = false;
+            try
+            {
+                using (var rk = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion"))
+                {
+                    if (rk != null)
+                    {
+                        int bNum;
+                        if (int.TryParse(Convert.ToString(rk.GetValue("CurrentBuildNumber")), out bNum))
+                            isWin10 = bNum < 22000;
+                    }
+                }
+            }
+            catch { }
+            bool agilityOk = !isWin10 || File.Exists(agilityDll);
+            string agilityBadge = File.Exists(agilityDll) ? "OK" : (isWin10 ? T("FALTA") : T("OPCIONAL"));
+            string agilityDesc = File.Exists(agilityDll) ? agilityDll : (isWin10 ? (agilityDll + " — Win10: ejecuta Get-D3D12.cmd una vez") : "Windows 11 ya incluye Shader Model 6.6");
+            addRt("D3D12 Agility SDK (Win10 SM 6.6)", agilityOk, agilityBadge, agilityDesc);
             addRt(T("Generador de iconos (prompt_glyph_movies.py)"), File.Exists(toolPy), File.Exists(toolPy) ? "OK" : T("OPCIONAL"), toolPy);
             addRt("Direct3D 12 Runtime (Windows)", File.Exists(d3d12Path), File.Exists(d3d12Path) ? "OK" : T("FALTA"), d3d12Path);
             addRt("Microsoft DXIL Validator (dxil.dll)", File.Exists(dxilPath), File.Exists(dxilPath) ? "OK" : T("OPCIONAL"), dxilPath);
@@ -2516,7 +2536,7 @@ namespace SangriaVI
                 check("Env: Custom Shader Cache Folder", envCache["SANGRIAVI_CACHE_DIR"] == @"E:\CustomSangriaCache", envCache["SANGRIAVI_CACHE_DIR"]);
                 _cacheDir = "";
                 ApplyPreset(0);
-                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.8.7 restored (0.5x crisp + FG 2x)");
+                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 2048 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.8.8 restored (0.5x crisp + FG 2x)");
 
                 // 8. Language selector (Español / English)
                 SetLanguage(1);

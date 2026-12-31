@@ -1,6 +1,21 @@
-# SangriaVI v6.8.7
+# SangriaVI v6.8.8
 
 **SangriaVI** is an open-source, high-performance Windows (DirectX 12) compatibility layer for running the Xbox Series build (`1.0.2.1`) natively on PC — engineered from the ground up for **100% shader coverage**, **ultra-low VRAM hardware (from 2 GB Feature Level `11_0` GPUs up to modern RTX/RDNA)**, **HUD-less Motion-Vector Frame Generation on any D3D12 GPU**, **native OptiSIX + RAGE 9 `0x6F8` Engine Graphical Tweaks**, **full F4 Mod Menu with streaming Vehicle Spawner**, and **stutter-free Pro Audio**.
+
+---
+
+## v6.8.8 (Windows 10 Crash Fix: Bundled `Get-D3D12.cmd` + Agility SDK Auto-Detection)
+
+- **Bundled `Get-D3D12.cmd` + `scripts\get-d3d12.ps1` Directly in the Release ZIP**:
+  - Windows 10's built-in Direct3D 12 stops at Shader Model `6.5` (translated shaders require `6.6`), causing all pipelines to be refused and a `0xc0000005` crash without `D3D12\D3D12Core.dll`.
+  - Release ZIPs now include `Get-D3D12.cmd` and `scripts\get-d3d12.ps1` right beside `sangriavi.exe`.
+- **Smart Target Folder (`scripts/get-d3d12.ps1`)**:
+  - Automatically installs `D3D12\D3D12Core.dll` beside `sangriavi.exe` in flat release folders (keeps `target\diag\D3D12` for dev builds).
+- **Fixed Engine Warning Path (`apps/sangriavi/src/agility.rs`)**:
+  - Corrected the misleading `d3d12\Get-D3D12.cmd` message to `Get-D3D12.cmd beside sangriavi.exe`.
+- **Launcher Windows 10 Check (`launcher/SangriaVILauncher.cs`, C# 5)**:
+  - *PC Setup* now detects Windows 10 (`CurrentBuildNumber < 22000`) and clearly flags `D3D12\D3D12Core.dll` as `MISSING` / `FALTA` with instructions to run `Get-D3D12.cmd` once (shows `OPTIONAL` on Windows 11).
+- Includes all `v6.8.7` UX fixes, `v6.8.6` performance gains (`7.30 FPS_MED` native / `14–16 FPS` FG 2X UNI on GTX 750 Ti 2 GB), `v6.8.5`, `v6.8.4`, `v6.8.3`, `v6.8.2`, `v6.8.1`, `v6.8.0`, and `v6.7.3`.
 
 ---
 

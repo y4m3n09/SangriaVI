@@ -15,7 +15,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-$dir = if ($To) { $To } else { Join-Path (Resolve-Path (Join-Path $PSScriptRoot '..')).Path 'target\diag\D3D12' }
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$defaultDir = if (Test-Path (Join-Path $root 'sangriavi.exe')) { Join-Path $root 'D3D12' } else { Join-Path $root 'target\diag\D3D12' }
+$dir = if ($To) { $To } else { $defaultDir }
 # The SHA-256 of the copies tested: D3D12Core.dll 1.614.1.0 first, since launchers take the first hash after
 # that name as the DLL's (VILauncher's "Fix and verify" took the package's and then refused every package).
 $core = '8A23D826B25B4329522FF451CB52B7F2B34D7F2913CFEB878371CE8BD765FE2D'
