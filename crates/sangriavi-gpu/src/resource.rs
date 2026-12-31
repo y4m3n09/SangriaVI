@@ -657,8 +657,13 @@ fn twin_texture(
         None
     };
     TWINS[0].fetch_add(1, Relaxed);
+    let colour = std::sync::Arc::new(HostTexture::new(texture, UNORDERED_ACCESS));
+    crate::resting::twin(&colour);
+    if let Some(p) = &plane {
+        crate::resting::twin(p);
+    }
     Some(std::sync::Arc::new(Twin {
-        colour: std::sync::Arc::new(HostTexture::new(texture, UNORDERED_ACCESS)),
+        colour,
         behind: std::sync::atomic::AtomicU32::new(0),
         through,
         plane,
@@ -1279,6 +1284,8 @@ pub(crate) struct HostTexture {
     /// `DXGI_FORMAT_R9G9B9E5_SHAREDEXP` in `pCastableFormats`, so placed
     /// `R9G9B9E5` views can read it in place.
     pub(crate) castable_r9g9b9e5: bool,
+    /// Shiraz 4.1 (`dd7693076e`, GPL-3.0-or-later): idle residency tracker (`crate::resting`).
+    pub(crate) rank: crate::resting::Rank,
 }
 
 /// What a host copy was filled with last: the first level of it and the
@@ -2160,7 +2167,12 @@ fn hosted(this: This, make: bool) -> Option<Made> {
             r.host.remade.fetch_add(1, Relaxed);
         }
         KINDS[6].fetch_add(1, Relaxed);
-        r.host.put(&mut made, (std::sync::Arc::new(host), twin));
+        let filled = host.filled;
+        let host = std::sync::Arc::new(host);
+        if !filled {
+            crate::resting::picture(&host);
+        }
+        r.host.put(&mut made, (host, twin));
         // Slots the title wrote with views of it while it had no host copy
         // are made before the next submission runs.
         crate::descriptor::texture_made(this as usize);
@@ -3109,6 +3121,17 @@ impl HostTexture {
         self.flags
     }
 
+    pub(crate) fn bytes(&self) -> u64 {
+        self.bytes
+    }
+
+    #[inline]
+    pub(crate) fn used_now(&self) {
+        if self.rank.used() {
+            crate::resting::back(self);
+        }
+    }
+
     fn new(texture: windows::Win32::Graphics::Direct3D12::ID3D12Resource, state: u32) -> HostTexture {
         use std::sync::atomic::Ordering::Relaxed;
         let bytes = host_bytes(&texture);
@@ -3129,6 +3152,7 @@ impl HostTexture {
             ahead: crate::texture::ahead::fresh(),
             flags,
             castable_r9g9b9e5: false,
+            rank: Default::default(),
         }
     }
 
@@ -3155,6 +3179,7 @@ impl HostTexture {
             ahead: crate::texture::ahead::fresh(),
             flags,
             castable_r9g9b9e5: false,
+            rank: Default::default(),
         }
     }
 }

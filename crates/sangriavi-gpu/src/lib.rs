@@ -44,6 +44,8 @@ pub mod device;
 #[cfg(windows)]
 mod driverthreads;
 #[cfg(windows)]
+mod empty_jobs;
+#[cfg(windows)]
 mod draw;
 #[cfg(windows)]
 mod xmem;
@@ -114,6 +116,8 @@ pub mod queue;
 pub mod replay;
 #[cfg(windows)]
 mod residency;
+#[cfg(windows)]
+mod resting;
 pub mod resource;
 pub mod root;
 #[cfg(windows)]

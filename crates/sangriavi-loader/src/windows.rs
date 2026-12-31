@@ -132,6 +132,9 @@ pub fn load(prepared: &PreparedImage, dir: &Path) -> Result<LoadedImage> {
         // SangriaVI: in-memory 0x6F8 RAGE 9 Engine Graphical Tweaks hook (GPL-3.0-or-later, after Darner/Hustler).
         // SAFETY: just mapped, and no title code has run.
         let _ = unsafe { crate::engine_tweaks::install(loaded.base(), &prepared.original_hash) };
+        // SangriaVI: optional distant car-detail LOD hook (GPL-3.0-or-later, after CheatoOfficial/PascalVODKA 181515b8).
+        // SAFETY: just mapped, and no title code has run.
+        let _ = unsafe { crate::engine_tweaks::install_car_detail(loaded.base(), &prepared.original_hash) };
     }
     tracing::info!(
         base = format_args!("{:#x}", loaded.base()),

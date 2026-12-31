@@ -1213,6 +1213,9 @@ pub(crate) struct State {
     /// the indirect light follows (`crate::ambient`): root parameter, bytes
     /// into the view heap.
     ambient_tables: Vec<(u8, u32)>,
+    /// Shiraz 4.1 (`172bf1d79b`, GPL-3.0-or-later): per-list tracker for
+    /// indirect RT material shading rows (`crate::empty_jobs`).
+    materials: crate::empty_jobs::Row,
     /// SangriaVI: the next bind of a mesh pipeline takes its form with the amplification stage
     /// (`crate::indirect::amplify`).
     amplified: bool,
@@ -4903,6 +4906,24 @@ impl State {
             once!("a dispatch with a graphics pipeline");
             return;
         }
+        if rays_all_miss() && Self::program_key(p) == Some(crate::empty_jobs::BINS) {
+            self.materials.bins();
+        }
+        // Ported from Slaimhh1337/lmb-plus Round 10 / vodka-continued 2ceec4ff (GPL-3.0-or-later):
+        // Cap `ptfx_CS_PreRenderViewportSprite` (186de5778eb555c8) direct dispatches to <= 65535/axis
+        // and <= 1<<20 total groups to prevent runaway particle sprite stalls on 4-12+ GB profiles.
+        const PTFX_VIEWPORT_SPRITE: u64 = 0x186d_e577_8eb5_55c8;
+        let (x, y, z) = if Self::program_key(p) == Some(PTFX_VIEWPORT_SPRITE) {
+            let cx = x.min(65_535);
+            let cy = y.min(65_535);
+            let cz = z.min(65_535);
+            if u64::from(cx).saturating_mul(u64::from(cy)).saturating_mul(u64::from(cz)) > (1u64 << 20) {
+                return;
+            }
+            (cx, cy, cz)
+        } else {
+            (x, y, z)
+        };
         crate::drops::begin();
         if !self.bind(list, p, true) {
             DROPPED.fetch_add(1, Ordering::Relaxed);
@@ -6988,6 +7009,15 @@ impl State {
             why("arguments outside title buffers");
             return false;
         };
+        if kind == DISPATCH
+            && max == 1
+            && count.is_none()
+            && rays_all_miss()
+            && args.offset(arguments) % 4 == 0
+            && self.empty_job(list, p, &args, arguments, len)
+        {
+            return true;
+        }
         let counter = match count {
             Some(at) => match crate::shadow::find_any(at, 4) {
                 Some(s) => Some((s, at)),
@@ -7240,6 +7270,94 @@ impl State {
         }
         true
     }
+
+    /// The 64-bit hash key of a compute pipeline's first stage.
+    fn program_key(p: &HostPipeline) -> Option<u64> {
+        u64::from_str_radix(p.stages.first()?.shader.hash.as_str(), 16).ok()
+    }
+
+    /// Ported from 2archiver/Shiraz (`172bf1d79b`, GPL-3.0-or-later):
+    /// Checks whether an indirect compute dispatch in a material-shading row has been
+    /// confirmed empty `(0,0,0)` by the GPU; periodically copies the 12-byte dispatch args
+    /// into a persistently mapped readback buffer to verify.
+    fn empty_job(
+        &mut self,
+        list: &HostList,
+        p: &HostPipeline,
+        args: &std::sync::Arc<crate::shadow::Shadow>,
+        arguments: u64,
+        len: u64,
+    ) -> bool {
+        use crate::empty_jobs;
+        let Some(key) = Self::program_key(p) else {
+            return false;
+        };
+        if key == empty_jobs::BINS {
+            self.materials.bins();
+            return false;
+        }
+        let Some(back) = empty_job_answers() else {
+            return false;
+        };
+        let answer = empty_jobs::ask(&mut self.materials, key, arguments);
+        if let Some(to) = answer.look {
+            args.refresh(list, arguments, len);
+            if answer.wait {
+                let mut barrier = D3D12_RESOURCE_BARRIER {
+                    Type: D3D12_RESOURCE_BARRIER_TYPE_UAV,
+                    Flags: D3D12_RESOURCE_BARRIER_FLAG_NONE,
+                    ..Default::default()
+                };
+                barrier.Anonymous.UAV = std::mem::ManuallyDrop::new(D3D12_RESOURCE_UAV_BARRIER {
+                    pResource: std::mem::ManuallyDrop::new(None),
+                });
+                // SAFETY: an open command list and a valid global UAV barrier.
+                unsafe { list.list.ResourceBarrier(&[barrier]) };
+            }
+            // SAFETY: open command list; `args` stays alive through `args.refresh` and `back` is static.
+            unsafe {
+                list.list.CopyBufferRegion(back, to, &args.buffer, args.offset(arguments), 12);
+            }
+            list.changed_something();
+        }
+        answer.skip
+    }
+}
+
+/// True when all rays miss on this GPU (no RT / `SANGRIAVI_BVH_MISS=1` / `SANGRIAVI_ACTIVATE_RAYS=0`)
+/// and `SANGRIAVI_EMPTY_JOBS` is enabled.
+fn rays_all_miss() -> bool {
+    static MISS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let miss = *MISS.get_or_init(|| {
+        std::env::var_os("SANGRIAVI_BVH_MISS").is_some_and(|v| v != "0")
+            || std::env::var_os("SANGRIAVI_ACTIVATE_RAYS").is_some_and(|v| v == "0")
+    });
+    miss && crate::empty_jobs::on()
+}
+
+/// Persistently mapped readback buffer for `crate::empty_jobs` GPU confirmations.
+fn empty_job_answers() -> Option<&'static ID3D12Resource> {
+    static BACK: std::sync::OnceLock<Option<ID3D12Resource>> = std::sync::OnceLock::new();
+    BACK.get_or_init(|| {
+        let bytes = crate::empty_jobs::BYTES;
+        let back = crate::host::host()?.read_back_buffer(bytes)?;
+        let mut at = std::ptr::null_mut();
+        // SAFETY: readback buffer of `bytes`, mapped for the process lifetime.
+        unsafe {
+            back.Map(
+                0,
+                Some(&D3D12_RANGE {
+                    Begin: 0,
+                    End: bytes as usize,
+                }),
+                Some(&mut at),
+            )
+            .ok()?;
+            crate::empty_jobs::give(at.cast());
+        }
+        Some(back)
+    })
+    .as_ref()
 }
 
 /// `DispatchX`: the counts are threads (the console's dispatch initiator bit

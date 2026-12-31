@@ -306,3 +306,136 @@ pub(crate) unsafe fn install(base: usize, hash: &blake3::Hash) -> bool {
     );
     true
 }
+
+/// Ported from CheatoOfficial/PascalVODKA (`181515b8c67e`, GPL-3.0-or-later):
+/// Optional scale (`0.1..=1.5`, default off/1.0) for distant fine car-part detail distance
+/// (`SANGRIAVI_CAR_DETAIL`). Cuts vehicle LOD draw calls at distance on 2-8 GB GPUs.
+pub(crate) const CAR_DETAIL_ENV: &str = "SANGRIAVI_CAR_DETAIL";
+const CAR_DETAIL_RVA: usize = 0x04E6_FB30;
+/// `push rsi; sub rsp, 0x30; vmovaps [rsp + 0x20], xmm6` (11 bytes, no RIP-relative operands).
+const CAR_DETAIL_ENTRY: [u8; 11] = [0x56, 0x48, 0x83, 0xEC, 0x30, 0xC5, 0xF8, 0x29, 0x74, 0x24, 0x20];
+static CAR_DETAIL_SHARE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1.0_f32.to_bits());
+static CAR_DETAIL_ORIGINAL: AtomicUsize = AtomicUsize::new(0);
+
+#[unsafe(naked)]
+unsafe extern "system" fn car_detail_hook() -> f32 {
+    core::arch::naked_asm!(
+        "pushfq",
+        "sub rsp, 0x20",
+        "call qword ptr [rip + {original}]",
+        "mulss xmm0, dword ptr [rip + {share}]",
+        "add rsp, 0x20",
+        "popfq",
+        "ret",
+        original = sym CAR_DETAIL_ORIGINAL,
+        share = sym CAR_DETAIL_SHARE,
+    );
+}
+
+unsafe fn alloc_near(target: usize) -> *mut u8 {
+    let base_slot = (target & !0xFFFF) as isize;
+    for step in 1..=256isize {
+        for dir in [1isize, -1isize] {
+            let cand = base_slot.wrapping_add(dir * step * 0x100_0000);
+            if cand <= 0x10000 {
+                continue;
+            }
+            let diff = (cand as i128) - (target as i128);
+            if diff.abs() > 0x7000_0000 {
+                continue;
+            }
+            // SAFETY: probing free address range near image for a 64 KiB RWX stub.
+            let p = unsafe { VirtualAlloc(cand as *const _, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE) } as *mut u8;
+            if !p.is_null() {
+                return p;
+            }
+        }
+    }
+    std::ptr::null_mut()
+}
+
+/// Installs the optional `SANGRIAVI_CAR_DETAIL` distance-scaling hook on build `1.0.2.1`.
+///
+/// # Safety
+/// `base` is the mapped image whose original BLAKE3 is `hash`, and no title code is running yet.
+pub(crate) unsafe fn install_car_detail(base: usize, hash: &blake3::Hash) -> bool {
+    if !hooks::is_build_1_0_2_1(hash) {
+        return false;
+    }
+    let Ok(raw) = std::env::var(CAR_DETAIL_ENV) else {
+        return false;
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("off") {
+        return false;
+    }
+    let Ok(val) = trimmed.parse::<f32>() else {
+        tracing::warn!(value = trimmed, "car_detail: invalid SANGRIAVI_CAR_DETAIL value; ignored");
+        return false;
+    };
+    if !val.is_finite() || val <= 0.0 || (val - 1.0).abs() < 1e-4 {
+        return false;
+    }
+    let scale = val.clamp(0.1, 1.5);
+    let target_addr = base + CAR_DETAIL_RVA;
+    let target = target_addr as *mut u8;
+    // SAFETY: `CAR_DETAIL_RVA` is verified inside `.text` of build `1.0.2.1`.
+    let current = unsafe { std::slice::from_raw_parts(target, CAR_DETAIL_ENTRY.len()) };
+    if current != CAR_DETAIL_ENTRY {
+        tracing::warn!(rva = format_args!("{CAR_DETAIL_RVA:#x}"), "car_detail: prologue mismatch; skipped");
+        return false;
+    }
+    // SAFETY: allocates a tiny RWX stub within +/-2 GiB of `target_addr`.
+    let stub = unsafe { alloc_near(target_addr) };
+    if stub.is_null() {
+        tracing::warn!("car_detail: could not allocate near RWX stub; skipped");
+        return false;
+    }
+    let cont = (target_addr + CAR_DETAIL_ENTRY.len()) as u64;
+    let hook_addr = car_detail_hook as unsafe extern "system" fn() -> f32 as usize as u64;
+    // Offset +0: trampoline = [11 original bytes] + [FF 25 00 00 00 00] + [cont_u64] (25 bytes)
+    let mut tramp = [0u8; 25];
+    tramp[..11].copy_from_slice(&CAR_DETAIL_ENTRY);
+    tramp[11..17].copy_from_slice(&[0xFF, 0x25, 0x00, 0x00, 0x00, 0x00]);
+    tramp[17..25].copy_from_slice(&cont.to_le_bytes());
+    // Offset +32: relay = [FF 25 00 00 00 00] + [hook_addr_u64] (14 bytes)
+    let mut relay = [0u8; 14];
+    relay[..6].copy_from_slice(&[0xFF, 0x25, 0x00, 0x00, 0x00, 0x00]);
+    relay[6..14].copy_from_slice(&hook_addr.to_le_bytes());
+    let relay_addr = (stub as usize) + 32;
+    let rel = (relay_addr as isize) - ((target_addr + 5) as isize);
+    let Ok(rel32) = i32::try_from(rel) else {
+        tracing::warn!("car_detail: relay out of rel32 range; skipped");
+        return false;
+    };
+    // SAFETY: writing executable trampoline and relay into freshly allocated RWX page.
+    unsafe {
+        std::ptr::copy_nonoverlapping(tramp.as_ptr(), stub, tramp.len());
+        std::ptr::copy_nonoverlapping(relay.as_ptr(), stub.add(32), relay.len());
+        FlushInstructionCache(GetCurrentProcess(), stub as _, 64);
+    }
+    CAR_DETAIL_ORIGINAL.store(stub as usize, Ordering::Release);
+    CAR_DETAIL_SHARE.store(scale.to_bits(), Ordering::Release);
+
+    let mut patch = [0x90u8; 11];
+    patch[0] = 0xE9;
+    patch[1..5].copy_from_slice(&rel32.to_le_bytes());
+    let mut old = 0u32;
+    // SAFETY: temporarily making the 11-byte prologue writable, then restoring protection.
+    if unsafe { VirtualProtect(target as _, patch.len(), PAGE_EXECUTE_READWRITE, &mut old) } == 0 {
+        tracing::warn!("car_detail: VirtualProtect failed");
+        return false;
+    }
+    // SAFETY: target is writable and verified 11 bytes long.
+    unsafe {
+        std::ptr::copy_nonoverlapping(patch.as_ptr(), target, patch.len());
+        VirtualProtect(target as _, patch.len(), old, &mut old);
+        FlushInstructionCache(GetCurrentProcess(), target as _, patch.len());
+    }
+    tracing::info!(
+        scale,
+        rva = format_args!("{CAR_DETAIL_RVA:#x}"),
+        "car_detail: distance scaled (PascalVODKA 181515b8; SANGRIAVI_CAR_DETAIL)"
+    );
+    true
+}
