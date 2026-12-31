@@ -244,6 +244,9 @@ pub(crate) struct Piece {
 
 struct Block<B> {
     memory: B,
+    /// For a block of pooled host textures: its mark for resting idle
+    /// pieces (`crate::resting`, `SANGRIAVI_ALIAS_PIECES`).
+    mark: Option<std::sync::Arc<crate::resting::BlockMark>>,
     free: Ranges,
     /// The end of the highest piece ever taken: above it the memory is as
     /// it was made (zeros).
@@ -394,7 +397,7 @@ impl<B: Clone> Pool<B> {
                 self.blocks.len() - 1
             }
         };
-        self.blocks[i] = Some(Block { memory, free: Ranges::new(block_bytes()), used_to: 0, made, since: crate::host::now_ms() });
+        self.blocks[i] = Some(Block { memory, mark: None, free: Ranges::new(block_bytes()), used_to: 0, made, since: crate::host::now_ms() });
         i
     }
 
@@ -435,6 +438,9 @@ impl<B: Clone> Pool<B> {
                 if block.as_ref().is_some_and(|b| b.free.whole(block_bytes())) {
                     spare += 1;
                     if spare > most {
+                        if let Some(mark) = block.as_ref().and_then(|b| b.mark.as_ref()) {
+                            crate::resting::block_gone(mark);
+                        }
                         *block = None;
                     }
                 }
@@ -873,7 +879,7 @@ pub(crate) unsafe fn texture(
     state: D3D12_RESOURCE_STATES,
 ) -> Option<ID3D12Resource> {
     // SAFETY: forwarded from caller.
-    unsafe { texture_with_cast(device, desc, state).map(|(t, _)| t) }
+    unsafe { texture_with_cast(device, desc, state).map(|(t, _, _)| t) }
 }
 
 /// [`texture`], also returning whether `CreatePlacedResource2` made the texture
@@ -885,7 +891,7 @@ pub(crate) unsafe fn texture_with_cast(
     device: &ID3D12Device,
     desc: *const D3D12_RESOURCE_DESC,
     state: D3D12_RESOURCE_STATES,
-) -> Option<(ID3D12Resource, bool)> {
+) -> Option<(ID3D12Resource, bool, Option<std::sync::Arc<crate::resting::BlockMark>>)> {
     #[cfg(test)]
     let forced = TEST_POOL_FORCE.get();
     #[cfg(not(test))]
@@ -940,6 +946,21 @@ pub(crate) unsafe fn texture_with_cast(
         }
         heap
     })?;
+    // Resting pieces (`crate::resting`, `SANGRIAVI_ALIAS_PIECES`): the block
+    // this texture lies in, marked as used now.
+    let mark = {
+        let mut pool = lock(&TEXTURES);
+        let mark = pool.blocks.get_mut(piece.block).and_then(Option::as_mut).and_then(|block| {
+            if block.mark.is_none() {
+                block.mark = crate::resting::block_mark(&heap);
+            }
+            block.mark.clone()
+        });
+        mark
+    };
+    if let Some(m) = &mark {
+        crate::resting::block_used(m);
+    }
     let allow_fallback = if try_cast {
         // SAFETY: plain query on `d` so fallback `CreatePlacedResource` only runs if `piece` fits it too.
         let plain = unsafe { device.GetResourceAllocationInfo(0, &[d]) };
@@ -985,7 +1006,7 @@ pub(crate) unsafe fn texture_with_cast(
                     )
                 });
             }
-            Some((made, castable))
+            Some((made, castable, mark))
         }
         Err(_) => {
             lock(&TEXTURES).give(piece, now());

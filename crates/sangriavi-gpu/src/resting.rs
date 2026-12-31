@@ -13,12 +13,12 @@
 //! that names a resting texture restores its priority immediately.
 //!
 //! `SANGRIAVI_RESTING=0` disables this optimization.
-use std::sync::atomic::{AtomicU8, AtomicU32, AtomicU64, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU32, AtomicU64, Ordering, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 
 use windows::Win32::Graphics::Direct3D12::{
     D3D12_RESIDENCY_PRIORITY, D3D12_RESIDENCY_PRIORITY_HIGH, D3D12_RESIDENCY_PRIORITY_LOW,
-    D3D12_RESIDENCY_PRIORITY_NORMAL, ID3D12Device1, ID3D12Pageable,
+    D3D12_RESIDENCY_PRIORITY_NORMAL, ID3D12Device1, ID3D12Heap, ID3D12Pageable,
 };
 use windows::core::Interface;
 
@@ -99,13 +99,17 @@ fn restored_priority() -> D3D12_RESIDENCY_PRIORITY {
 }
 
 fn set_priority(copy: &HostTexture, prio: D3D12_RESIDENCY_PRIORITY) {
+    set_object_priority(&copy.texture, prio);
+}
+
+fn set_object_priority(object: &impl Interface, prio: D3D12_RESIDENCY_PRIORITY) {
     let Some(host) = crate::host::host() else {
         return;
     };
     let Ok(dev1) = host.device.cast::<ID3D12Device1>() else {
         return;
     };
-    let Ok(pageable) = copy.texture.cast::<ID3D12Pageable>() else {
+    let Ok(pageable) = object.cast::<ID3D12Pageable>() else {
         return;
     };
     let obj = Some(pageable);
@@ -113,6 +117,91 @@ fn set_priority(copy: &HostTexture, prio: D3D12_RESIDENCY_PRIORITY) {
     unsafe {
         let _ = dev1.SetResidencyPriority(1, &obj, &prio);
     }
+}
+
+/// Shiraz 4.1 (`poolpieces.rs`, GPL-3.0-or-later): pieces of the alias pool
+/// that nothing has named for some seconds of play give up their rank, and
+/// the first list that names something on them gives it back. Here applied
+/// to SangriaVI's blocks of pooled host textures (`crate::pool`): a block
+/// that no draw has asked for in [`REST_PIECES`] seconds of active 3D play
+/// is demoted to WDDM LOW priority on a full card, and the first use of a
+/// texture cut from it restores the rank. Nothing is freed or moved.
+/// Off unless `SANGRIAVI_ALIAS_PIECES=1` (opt-in until it shows a gain).
+const REST_PIECES: u32 = 20;
+
+pub(crate) struct BlockMark {
+    heap: ID3D12Heap,
+    used: AtomicU32,
+    low: AtomicBool,
+    over: AtomicBool,
+}
+
+static BLOCKS: Mutex<Vec<Arc<BlockMark>>> = Mutex::new(Vec::new());
+
+/// `SANGRIAVI_ALIAS_PIECES=1` turns this on; off by default.
+fn pieces() -> bool {
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| {
+        let on = std::env::var_os("SANGRIAVI_ALIAS_PIECES").is_some_and(|v| v == "1");
+        if on {
+            tracing::info!(
+                rest = REST_PIECES,
+                "alias pieces: idle blocks of pooled textures give their WDDM rank back (Shiraz 4.1 poolpieces; SANGRIAVI_ALIAS_PIECES=1)"
+            );
+        }
+        on
+    })
+}
+
+/// Tracks a block of pooled host textures, or `None` when the switch is off
+/// or no host is there.
+pub(crate) fn block_mark(heap: &ID3D12Heap) -> Option<Arc<BlockMark>> {
+    if !pieces() || crate::host::host().is_none() {
+        return None;
+    }
+    let mark = Arc::new(BlockMark {
+        heap: heap.clone(),
+        used: AtomicU32::new(NOW.load(Relaxed)),
+        low: AtomicBool::new(false),
+        over: AtomicBool::new(false),
+    });
+    held(&BLOCKS).push(mark.clone());
+    Some(mark)
+}
+
+/// A texture in the block was asked for now: it is no longer idle, and gets
+/// its rank back if it had lost it.
+#[inline]
+pub(crate) fn block_used(mark: &BlockMark) {
+    let now = NOW.load(Relaxed);
+    if mark.used.load(Relaxed) != now {
+        mark.used.store(now, Relaxed);
+    }
+    if mark.low.load(Relaxed) && mark.low.swap(false, Ordering::AcqRel) {
+        BACK.fetch_add(1, Relaxed);
+        set_object_priority(&mark.heap, restored_priority());
+    }
+}
+
+/// The block is being freed: stop touching its heap from here on.
+pub(crate) fn block_gone(mark: &BlockMark) {
+    mark.over.store(true, Relaxed);
+}
+
+fn blocks_tick(now: u32, full: bool) {
+    if !pieces() {
+        return;
+    }
+    let mut blocks = held(&BLOCKS);
+    blocks.retain(|m| {
+        if m.over.load(Relaxed) {
+            return false;
+        }
+        if full && now.saturating_sub(m.used.load(Relaxed)) >= REST_PIECES && !m.low.swap(true, Ordering::AcqRel) {
+            set_object_priority(&m.heap, D3D12_RESIDENCY_PRIORITY_LOW);
+        }
+        true
+    });
 }
 
 fn made(copy: &Arc<HostTexture>, twin: bool) {
@@ -175,13 +264,12 @@ pub(crate) fn tick(draws: u64) {
         return;
     }
     let now = NOW.fetch_add(1, Relaxed) + 1;
-    if now % EVERY == 0 {
-        let full = crate::host::host()
-            .and_then(|h| h.video_memory())
-            .is_some_and(|[used, budget, _, _]| budget != 0 && used >= budget / 10 * 9);
-        if full {
-            look(now);
-        }
+    let full = crate::host::host()
+        .and_then(|h| h.video_memory())
+        .is_some_and(|[used, budget, _, _]| budget != 0 && used >= budget / 10 * 9);
+    blocks_tick(now, full);
+    if now % EVERY == 0 && full {
+        look(now);
     }
     if now % 30 == 0 {
         tracing::info!("resting VRAM: {}", summary());
@@ -203,8 +291,14 @@ pub(crate) fn summary() -> String {
         }
     }
     let mb = |i: usize| of[i][1] >> 20;
+    let (low_blocks, all_blocks) = {
+        let blocks = held(&BLOCKS);
+        let all = blocks.iter().filter(|m| !m.over.load(Relaxed)).count();
+        let low = blocks.iter().filter(|m| !m.over.load(Relaxed) && m.low.load(Relaxed)).count();
+        (low, all)
+    };
     format!(
-        "{} MB in {} of {} MB in {} RTs/UAVs at LOW; {} MB in {} of {} MB in {} depth twins at LOW; {} woke up",
+        "{} MB in {} of {} MB in {} RTs/UAVs at LOW; {} MB in {} of {} MB in {} depth twins at LOW; {} woke up; {low_blocks} of {all_blocks} pooled texture blocks at LOW",
         mb(1),
         of[1][0],
         mb(0),

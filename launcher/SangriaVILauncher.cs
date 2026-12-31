@@ -187,7 +187,7 @@ namespace SangriaVI
             ApplyAutoHardwareState();
             LoadConfig();
 
-            Title = "SANGRIAVI v6.8.11 — Launcher";
+            Title = "SANGRIAVI v6.8.12 — Launcher";
             try
             {
                 string exeSelf = System.Reflection.Assembly.GetExecutingAssembly().Location;
@@ -858,7 +858,8 @@ namespace SangriaVI
             {
                 // 6-8 GB VRAM (GTX 1060 / RX 580 / 6600 / RTX 2060-4060): 720p @ 0.6667 + Fast Skips + safe RAM tex budget + FG 2x on non-RTX
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 0;
-                _texMB = RamGB >= 24.0 ? 2048 : (RamGB >= 16.0 ? 1536 : 1024); _bufMB = 384; _amb = 1.3; _sharpen = 0.85;
+                // 16 GB RAM PCs (GTX 1060 6 GB log: 5 MB free, 276 MB commit left, 0x887A0006 hang): cap shared textures at 1024 MB and card buffers at 256 MB.
+                _texMB = RamGB >= 24.0 ? 2048 : 1024; _bufMB = RamGB >= 24.0 ? 384 : 256; _amb = 1.3; _sharpen = 0.85;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true; _tearing = true;
                 _softFgMode = IsRTX ? 0 : 1; _softFgDriveOff = false; _shadowRateIdx = 1; _ambientRateIdx = 2;
                 _optisixIdx = (!IsRTX && GpuVramMB <= 6400) ? 2 : 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
@@ -889,7 +890,7 @@ namespace SangriaVI
             var titleBar = new Grid { Background = BgWindow };
             var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
             titleLeft.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Crimson, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.11", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
+            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.12", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
             titleBar.Children.Add(titleLeft);
 
             var captionBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
@@ -939,7 +940,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.8.11", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.8.12", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -2306,8 +2307,8 @@ namespace SangriaVI
             {
                 // Rendimiento (4-8 GB): 720p @ 0.6667 + Fast Skips + safe RAM tex budget + FG 2x Motion on non-RTX (tuned from real GTX 1060 6GB log)
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 0;
-                _texMB = RamGB >= 24.0 ? (GpuVramMB >= 6000 ? 2048 : 1536) : (RamGB >= 16.0 ? 1536 : 1024);
-                _bufMB = GpuVramMB <= 4608 ? 256 : 384; _amb = 1.3; _sharpen = 0.85;
+                _texMB = RamGB >= 24.0 ? (GpuVramMB >= 6000 ? 2048 : 1536) : 1024;
+                _bufMB = (GpuVramMB <= 4608 || RamGB < 24.0) ? 256 : 384; _amb = 1.3; _sharpen = 0.85;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true; _tearing = true;
                 _softFgMode = IsRTX ? 0 : 1; _softFgDriveOff = false; _shadowRateIdx = 1; _ambientRateIdx = 2;
                 _optisixIdx = (!IsRTX && GpuVramMB <= 6400) ? 2 : 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
@@ -2544,7 +2545,7 @@ namespace SangriaVI
                 check("Env: Custom Shader Cache Folder", envCache["SANGRIAVI_CACHE_DIR"] == @"E:\CustomSangriaCache", envCache["SANGRIAVI_CACHE_DIR"]);
                 _cacheDir = "";
                 ApplyPreset(0);
-                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 1024 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.8.11 restored (0.5x crisp + FG 2x)");
+                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 1024 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.8.12 restored (0.5x crisp + FG 2x)");
 
                 // 8. Language selector (Español / English)
                 SetLanguage(1);
@@ -2797,7 +2798,10 @@ namespace SangriaVI
             if (_noTrees) env["SANGRIAVI_NO_TREES"] = "1";
             if (_noGrass) env["SANGRIAVI_NO_GRASS"] = "1";
             if (_customRpf) env["SANGRIAVI_CUSTOM_RPF"] = "1";
-            env["SANGRIAVI_SWEEP_PRESSURE_MS"] = "4000";
+            // Under RAM pressure the sweep runs sooner than the old 4000 ms (2 s, 4 s only for Extreme), so no 700-texture / 300 MB backlog builds up for one burst.
+            env["SANGRIAVI_SWEEP_PRESSURE_MS"] = (_optisixIdx == 3) ? "4000" : "2000";
+            // Release idle host texture copies below 4 GiB commit on 16 GB PCs.
+            env["SANGRIAVI_COMMIT_FLOOR"] = "1";
             if (optisixMode == "ini" && !string.IsNullOrEmpty(_gameExe))
             {
                 string gdir = Path.GetDirectoryName(_gameExe);

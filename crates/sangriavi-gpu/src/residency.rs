@@ -58,16 +58,17 @@ fn sample_commit(now: u64) -> u64 {
 
 fn has_upload_reserve(commit: u64, bake: bool) -> bool {
     // Keep a protective floor against Rust/game OOM aborts without starving
-    // bindless world textures or one-shot ped decoration bakes when steady-state
-    // commit headroom sits in the 1-4 GiB range on 32 GiB hosts.
-    commit >= if bake { 256 * MIB } else { 512 * MIB }
+    // bindless world textures or one-shot ped decoration bakes. Raised from
+    // 512 MiB after a 16 GB PC reached 276 MB commit left and the driver
+    // answered every upload with E_OUTOFMEMORY (0x887A0005).
+    commit >= if bake { 256 * MIB } else { 1024 * MIB }
 }
 
 fn has_growth_reserve(commit: u64, bake: bool) -> bool {
     // Growing a fresh 64 MiB upload block for speculative bindless prefetch
     // requires more headroom than reusing slices already committed inside the
     // staging pool.
-    commit >= if bake { 256 * MIB } else { 1024 * MIB }
+    commit >= if bake { 512 * MIB } else { 2048 * MIB }
 }
 
 /// Leave commit for game allocations and submissions already in flight while
@@ -178,10 +179,13 @@ pub(crate) fn limited_host_ram() -> bool {
 }
 
 fn next_pressure(was: bool, physical: u64, commit: u64) -> bool {
+    // Commit enters pressure at 6 GiB and leaves at 8 GiB (was 4 and 6): a
+    // 16 GB PC went from 13 GB free to 5 MB free and 276 MB commit in two
+    // minutes, so the idle sweep and the upload limits started too late.
     if was {
-        physical < 5 * GIB || commit < 6 * GIB
+        physical < 5 * GIB || commit < 8 * GIB
     } else {
-        physical <= 3 * GIB || commit <= 4 * GIB
+        physical <= 3 * GIB || commit <= 6 * GIB
     }
 }
 
@@ -266,9 +270,10 @@ mod tests {
         for (commit, bake, lookahead, growth) in [
             (128 * MIB, false, false, false),
             (256 * MIB, true, false, false),
-            (512 * MIB, true, true, false),
-            (768 * MIB, true, true, false),
-            (1024 * MIB, true, true, true),
+            (512 * MIB, true, false, false),
+            (768 * MIB, true, false, false),
+            (1024 * MIB, true, true, false),
+            (2048 * MIB, true, true, true),
         ] {
             assert_eq!(has_upload_reserve(commit, true), bake);
             assert_eq!(has_upload_reserve(commit, false), lookahead);
@@ -278,12 +283,14 @@ mod tests {
 
     #[test]
     fn either_constraint_enters_pressure_and_both_must_recover() {
-        assert!(next_pressure(false, 12 * GIB, 4 * GIB));
+        assert!(next_pressure(false, 12 * GIB, 6 * GIB));
+        assert!(!next_pressure(false, 12 * GIB, 7 * GIB));
         assert!(next_pressure(false, 3 * GIB, 16 * GIB));
         assert!(next_pressure(true, 4 * GIB, 7 * GIB));
         assert!(next_pressure(true, 6 * GIB, 5 * GIB));
-        assert!(!next_pressure(true, 5 * GIB, 6 * GIB));
-        assert!(!next_pressure(false, 4 * GIB, 5 * GIB));
+        assert!(next_pressure(true, 5 * GIB, 6 * GIB));
+        assert!(!next_pressure(true, 6 * GIB, 8 * GIB));
+        assert!(!next_pressure(false, 4 * GIB, 7 * GIB));
     }
 
     #[test]

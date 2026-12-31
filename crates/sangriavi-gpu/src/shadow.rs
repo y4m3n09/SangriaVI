@@ -4780,15 +4780,41 @@ pub(crate) fn let_go_idle() {
             return;
         }
         let idle_ms = crate::host::ram_idle_ms(crate::host::available_physical_ram());
-        let idle: Vec<(u64, u64)> = map
-            .iter()
-            .filter(|(_, s)| {
-                Arc::strong_count(s) == 1
-                    && crate::host::long_ago(s.used.load(Ordering::Relaxed), idle_ms, IDLE_FRAMES)
-                    && crate::host::references(&s.buffer) == 1
-            })
-            .map(|(key, _)| *key)
-            .collect();
+        // At most this many windows and bytes go in one sweep, so a backlog
+        // let go under RAM pressure is worked off over several sweeps instead
+        // of one burst (`SANGRIAVI_SWEEP_MAX_WINDOWS`,
+        // `SANGRIAVI_SWEEP_MAX_WINDOWS_MB`).
+        static MAX_WINDOWS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+        let max_windows = *MAX_WINDOWS.get_or_init(|| {
+            std::env::var("SANGRIAVI_SWEEP_MAX_WINDOWS")
+                .ok()
+                .and_then(|v| v.trim().parse::<usize>().ok())
+                .unwrap_or(48)
+                .max(1)
+        });
+        static MAX_MB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+        let max_bytes = *MAX_MB.get_or_init(|| {
+            std::env::var("SANGRIAVI_SWEEP_MAX_WINDOWS_MB")
+                .ok()
+                .and_then(|v| v.trim().parse::<u64>().ok())
+                .unwrap_or(96)
+                .max(1)
+                << 20
+        });
+        let mut idle: Vec<(u64, u64)> = Vec::new();
+        let mut picked_bytes = 0u64;
+        for (key, s) in map.iter() {
+            if idle.len() >= max_windows || picked_bytes >= max_bytes {
+                break;
+            }
+            if Arc::strong_count(s) == 1
+                && crate::host::long_ago(s.used.load(Ordering::Relaxed), idle_ms, IDLE_FRAMES)
+                && crate::host::references(&s.buffer) == 1
+            {
+                idle.push(*key);
+                picked_bytes += s.len;
+            }
+        }
         idle.into_iter().filter_map(|key| map.remove(&key)).collect()
     };
     if !gone.is_empty() {

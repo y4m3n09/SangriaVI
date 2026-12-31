@@ -1104,13 +1104,36 @@ pub(crate) fn let_go_idle() {
         return;
     }
     let idle_ms = crate::host::ram_idle_ms(crate::residency::headroom());
+    // At most this many staging buffers and bytes go in one sweep, so a
+    // backlog let go under RAM pressure is worked off over several sweeps
+    // instead of one burst (`SANGRIAVI_SWEEP_MAX_STAGING`,
+    // `SANGRIAVI_SWEEP_MAX_STAGING_MB`).
+    static MAX_BUFFERS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let max_buffers = *MAX_BUFFERS.get_or_init(|| {
+        std::env::var("SANGRIAVI_SWEEP_MAX_STAGING")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .unwrap_or(96)
+            .max(1)
+    });
+    static MAX_MB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    let max_bytes = *MAX_MB.get_or_init(|| {
+        std::env::var("SANGRIAVI_SWEEP_MAX_STAGING_MB")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .unwrap_or(128)
+            .max(1)
+            << 20
+    });
     // A list that recorded an upload or a check holds the staging until it
     // is reset: one only the table holds is named by no list, recorded or
     // running.
     let (mut went, mut bytes) = (0u64, 0u64);
     map.retain(|_, s| {
         let keep = Arc::strong_count(s) > 1
-            || !crate::host::long_ago(s.used.load(Relaxed), idle_ms, IDLE_FRAMES);
+            || !crate::host::long_ago(s.used.load(Relaxed), idle_ms, IDLE_FRAMES)
+            || went as usize >= max_buffers
+            || bytes >= max_bytes;
         if !keep {
             LET_GO[0].fetch_add(1, Relaxed);
             LET_GO[1].fetch_add(s.bytes, Relaxed);

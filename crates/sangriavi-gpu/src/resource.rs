@@ -1286,6 +1286,9 @@ pub(crate) struct HostTexture {
     pub(crate) castable_r9g9b9e5: bool,
     /// Shiraz 4.1 (`dd7693076e`, GPL-3.0-or-later): idle residency tracker (`crate::resting`).
     pub(crate) rank: crate::resting::Rank,
+    /// The block of pooled host textures this texture lies in (`crate::pool`),
+    /// for resting idle pieces (`crate::resting`, `SANGRIAVI_ALIAS_PIECES`).
+    pub(crate) pool_mark: Option<std::sync::Arc<crate::resting::BlockMark>>,
 }
 
 /// What a host copy was filled with last: the first level of it and the
@@ -2034,6 +2037,9 @@ fn hosted(this: This, make: bool) -> Option<Made> {
                 if r.host.used.load(Relaxed) < now {
                     r.host.used.fetch_max(now, Relaxed);
                 }
+                if let Some(mark) = &found.0.pool_mark {
+                    crate::resting::block_used(mark);
+                }
                 return Some(found.clone());
             }
             // (Taken out since the word was read: as before, below.)
@@ -2107,10 +2113,10 @@ fn hosted(this: This, make: bool) -> Option<Made> {
             }
         }
         let made_texture = match texture {
-            Some(texture) => Ok((texture, false, None)),
+            Some(texture) => Ok((texture, false, None, None)),
             None => host_texture(&r.desc.at_level(base), r.host.state, clear),
         };
-        let (texture, castable_r9g9b9e5, initial_state) = match made_texture {
+        let (texture, castable_r9g9b9e5, initial_state, pool_mark) = match made_texture {
             Ok(made) => made,
             Err(NoTexture::Refused) => {
                 r.host.refused.store(true, Relaxed);
@@ -2149,6 +2155,7 @@ fn hosted(this: This, make: bool) -> Option<Made> {
             None => HostTexture::new(texture, state),
         };
         host.castable_r9g9b9e5 = castable_r9g9b9e5;
+        host.pool_mark = pool_mark;
         host.base = base;
         host.grown.store(r.host.grown.swap(false, Relaxed), Relaxed);
         if base > 0 {
@@ -2180,6 +2187,9 @@ fn hosted(this: This, make: bool) -> Option<Made> {
     let now = crate::host::moment();
     if r.host.used.load(Relaxed) != now {
         r.host.used.store(now, Relaxed);
+    }
+    if let Some(mark) = made.as_ref().and_then(|(copy, _)| copy.pool_mark.as_ref()) {
+        crate::resting::block_used(mark);
     }
     made.clone()
 }
@@ -2744,6 +2754,27 @@ pub(crate) fn let_go_idle() {
         policy = tighter_keep(policy, crate::host::vram_keep(limit, filled));
     }
     let (idle_ms, most) = policy;
+    // At most this many copies and bytes go in one sweep, so a backlog let go
+    // under RAM pressure is worked off over several sweeps instead of one
+    // burst (`SANGRIAVI_SWEEP_MAX_TEXTURES`, `SANGRIAVI_SWEEP_MAX_MB`).
+    static MAX_COPIES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let max_copies = *MAX_COPIES.get_or_init(|| {
+        std::env::var("SANGRIAVI_SWEEP_MAX_TEXTURES")
+            .ok()
+            .and_then(|v| v.trim().parse::<usize>().ok())
+            .unwrap_or(128)
+            .max(1)
+    });
+    static MAX_MB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    let max_bytes = *MAX_MB.get_or_init(|| {
+        std::env::var("SANGRIAVI_SWEEP_MAX_MB")
+            .ok()
+            .and_then(|v| v.trim().parse::<u64>().ok())
+            .unwrap_or(64)
+            .max(1)
+            << 20
+    });
+    let limit = most.min(max_bytes);
     // For the trail (`crate::host::trail`): how many went, their bytes,
     // and the first one.
     let (mut went, mut bytes, mut first) = (0u64, 0u64, None);
@@ -2788,7 +2819,7 @@ pub(crate) fn let_go_idle() {
         let_go_of(unsafe { &*(at as *const Resource) }, ms, frames)
     };
     for at in sweep_batch(&all, from, part, crate::toggled!("SANGRIAVI_SWEEP_WRAP")).chain(by_age.iter().map(|&(_, at)| at)) {
-        if bytes >= most {
+        if bytes >= limit || went >= max_copies as u64 {
             break;
         }
         looked += 1;
@@ -2807,6 +2838,9 @@ pub(crate) fn let_go_idle() {
     if let Some((ms, frames)) = commit_floor_times(commit_floor(), idle_ms, most, IDLE_FRAMES) {
         let (mut copies, mut freed) = (0u64, 0u64);
         for &at in all.iter() {
+            if bytes + freed >= limit || went + copies >= max_copies as u64 {
+                break;
+            }
             if let Some(gone) = let_go(at, ms, frames) {
                 copies += 1;
                 freed += gone;
@@ -3153,6 +3187,7 @@ impl HostTexture {
             flags,
             castable_r9g9b9e5: false,
             rank: Default::default(),
+            pool_mark: None,
         }
     }
 
@@ -3180,6 +3215,7 @@ impl HostTexture {
             flags,
             castable_r9g9b9e5: false,
             rank: Default::default(),
+            pool_mark: None,
         }
     }
 }
@@ -3298,7 +3334,7 @@ fn host_texture(
     desc: &ResourceDesc,
     state: u32,
     clear: *const c_void,
-) -> Result<(windows::Win32::Graphics::Direct3D12::ID3D12Resource, bool, Option<u32>), NoTexture> {
+) -> Result<(windows::Win32::Graphics::Direct3D12::ID3D12Resource, bool, Option<u32>, Option<std::sync::Arc<crate::resting::BlockMark>>), NoTexture> {
     host_texture_as(desc, state, clear, false)
 }
 
@@ -3310,7 +3346,7 @@ fn host_texture_as(
     state: u32,
     clear: *const c_void,
     reserved: bool,
-) -> Result<(windows::Win32::Graphics::Direct3D12::ID3D12Resource, bool, Option<u32>), NoTexture> {
+) -> Result<(windows::Win32::Graphics::Direct3D12::ID3D12Resource, bool, Option<u32>, Option<std::sync::Arc<crate::resting::BlockMark>>), NoTexture> {
     use windows::Win32::Graphics::Direct3D12::*;
     const PC_FLAGS: u32 = 0xf; // render target, depth, UAV, no shader access
     if desc.dimension == BUFFER {
@@ -3383,7 +3419,7 @@ fn host_texture_as(
         && clear_value.is_none()
         && texture_layout(desc).is_some_and(|t| !t.planes[0].layout.desc.swizzle.xor())
         // SAFETY: the description has the host layout, as below.
-        && let Some((t, castable)) = unsafe {
+        && let Some((t, castable, mark)) = unsafe {
             crate::pool::texture_with_cast(
                 &host.device,
                 (&raw const d).cast(),
@@ -3394,7 +3430,7 @@ fn host_texture_as(
         crate::host::name(&t, || {
             format!("texture {}x{} f{} flags {:#x} (in a block)", d.width, d.height, d.format, d.flags)
         });
-        return Ok((t, castable, castable.then_some(0)));
+        return Ok((t, castable, castable.then_some(0), mark));
     }
     let mut texture: Option<ID3D12Resource> = None;
     let mut castable_r9g9b9e5 = false;
@@ -3476,7 +3512,7 @@ fn host_texture_as(
     crate::host::name(&texture, || {
         format!("texture {}x{} f{} flags {:#x}", d.width, d.height, d.format, d.flags)
     });
-    Ok((texture, castable_r9g9b9e5, initial_override))
+    Ok((texture, castable_r9g9b9e5, initial_override, None))
 }
 
 /// The host copy of title texture `this` if it is made and was made
