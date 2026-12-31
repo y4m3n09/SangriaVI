@@ -187,7 +187,7 @@ namespace SangriaVI
             ApplyAutoHardwareState();
             LoadConfig();
 
-            Title = "SANGRIAVI v6.8.10 — Launcher";
+            Title = "SANGRIAVI v6.8.11 — Launcher";
             try
             {
                 string exeSelf = System.Reflection.Assembly.GetExecutingAssembly().Location;
@@ -846,22 +846,22 @@ namespace SangriaVI
             }
             else if (GpuVramMB <= 4608)
             {
-                // 4 GB VRAM (GTX 1650 / 1050 Ti / RTX 3050 4GB / RX 560): 720p 0.6667 + OptiSIX Balanced + 256 MB card buffers (Shiraz e01bab1f45: ~220 MB active buffers stay on VRAM)
+                // 4 GB VRAM (GTX 1650 / 1050 Ti / RTX 3050 4GB / RX 560): 720p 0.6667 + Fast Skips + OptiSIX Ultra + 256 MB buffers + FG 2x on non-RTX
                 _consoleIdx = 0; _resIdx = 0; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 0;
-                _texMB = RamGB >= 16.0 ? 2048 : 1536; _bufMB = 256; _amb = 1.4; _sharpen = 0.85;
+                _texMB = RamGB >= 24.0 ? 1536 : 1024; _bufMB = 256; _amb = 1.4; _sharpen = 0.85;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true; _tearing = true;
-                _softFgMode = IsRTX ? 0 : 1; _softFgDriveOff = false; _shadowRateIdx = 1; _ambientRateIdx = 0;
-                _optisixIdx = 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
+                _softFgMode = IsRTX ? 0 : 1; _softFgDriveOff = false; _shadowRateIdx = 1; _ambientRateIdx = 2;
+                _optisixIdx = 2; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false;
             }
             else if (GpuVramMB <= 8704)
             {
-                // 6-8 GB VRAM (RTX 2060 / 2070 / 3050 / 4050 / 4060 / GTX 1060 / RX 6600): 900p @ 0.6667 + OptiSIX Balanced + 512 MB card buffers
-                _consoleIdx = 0; _resIdx = 1; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 1;
-                _texMB = RamGB >= 16.0 ? 3072 : 2048; _bufMB = 512; _amb = 1.2; _sharpen = 0.80;
+                // 6-8 GB VRAM (GTX 1060 / RX 580 / 6600 / RTX 2060-4060): 720p @ 0.6667 + Fast Skips + safe RAM tex budget + FG 2x on non-RTX
+                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 0;
+                _texMB = RamGB >= 24.0 ? 2048 : (RamGB >= 16.0 ? 1536 : 1024); _bufMB = 384; _amb = 1.3; _sharpen = 0.85;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true; _tearing = true;
-                _softFgMode = 0; _softFgDriveOff = false; _shadowRateIdx = 0; _ambientRateIdx = 0;
-                _optisixIdx = 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
+                _softFgMode = IsRTX ? 0 : 1; _softFgDriveOff = false; _shadowRateIdx = 1; _ambientRateIdx = 2;
+                _optisixIdx = (!IsRTX && GpuVramMB <= 6400) ? 2 : 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false;
             }
             else
@@ -889,7 +889,7 @@ namespace SangriaVI
             var titleBar = new Grid { Background = BgWindow };
             var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
             titleLeft.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Crimson, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.10", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
+            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.11", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
             titleBar.Children.Add(titleLeft);
 
             var captionBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
@@ -939,7 +939,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.8.10", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.8.11", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -2304,14 +2304,15 @@ namespace SangriaVI
             }
             else if (idx == 2)
             {
-                // Rendimiento (4-8 GB): 720p/900p @ 0.6667 + OptiSIX Balanced (shadows ON, 256/512 MB card buffers per Shiraz e01bab1f45, Soft FG 2x on non-RTX)
-                _consoleIdx = 0; _resIdx = GpuVramMB >= 6000 ? 1 : 0; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = GpuVramMB <= 4608 ? 0 : 1;
-                _texMB = GpuVramMB >= 6000 ? (RamGB >= 16 ? 3072 : 2048) : (RamGB >= 16 ? 2048 : 1536); _bufMB = GpuVramMB <= 4608 ? 256 : 512; _amb = 1.4; _sharpen = 0.85;
+                // Rendimiento (4-8 GB): 720p @ 0.6667 + Fast Skips + safe RAM tex budget + FG 2x Motion on non-RTX (tuned from real GTX 1060 6GB log)
+                _consoleIdx = 0; _resIdx = 0; _scaleIdx = 3; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 0;
+                _texMB = RamGB >= 24.0 ? (GpuVramMB >= 6000 ? 2048 : 1536) : (RamGB >= 16.0 ? 1536 : 1024);
+                _bufMB = GpuVramMB <= 4608 ? 256 : 384; _amb = 1.3; _sharpen = 0.85;
                 _noBary = IsLegacyGpu; _noRT = true; _fastMath = false; _ultraPotato = false; _framePacing = true; _tearing = true;
-                _softFgMode = IsRTX ? 0 : 1; _softFgDriveOff = false; _shadowRateIdx = GpuVramMB <= 4608 ? 1 : 0; _ambientRateIdx = 0;
-                _optisixIdx = 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
+                _softFgMode = IsRTX ? 0 : 1; _softFgDriveOff = false; _shadowRateIdx = 1; _ambientRateIdx = 2;
+                _optisixIdx = (!IsRTX && GpuVramMB <= 6400) ? 2 : 1; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false;
-                SetStatus(string.Format(T("Perfil Rendimiento (4–8 GB) aplicado ({0} MB texturas · {1} MB buffers · OptiSIX Balanced)."), _texMB, _bufMB));
+                SetStatus(string.Format(T("Perfil Rendimiento (4–8 GB) aplicado (720p · Fast Skips · {0} MB texturas · {1} MB buffers · FG 2x)."), _texMB, _bufMB));
             }
             else if (idx == 3)
             {
@@ -2543,7 +2544,7 @@ namespace SangriaVI
                 check("Env: Custom Shader Cache Folder", envCache["SANGRIAVI_CACHE_DIR"] == @"E:\CustomSangriaCache", envCache["SANGRIAVI_CACHE_DIR"]);
                 _cacheDir = "";
                 ApplyPreset(0);
-                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 1024 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.8.10 restored (0.5x crisp + FG 2x)");
+                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 1024 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.8.11 restored (0.5x crisp + FG 2x)");
 
                 // 8. Language selector (Español / English)
                 SetLanguage(1);
