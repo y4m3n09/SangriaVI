@@ -187,7 +187,7 @@ namespace SangriaVI
             ApplyAutoHardwareState();
             LoadConfig();
 
-            Title = "SANGRIAVI v6.8.9 — Launcher";
+            Title = "SANGRIAVI v6.8.10 — Launcher";
             try
             {
                 string exeSelf = System.Reflection.Assembly.GetExecutingAssembly().Location;
@@ -889,7 +889,7 @@ namespace SangriaVI
             var titleBar = new Grid { Background = BgWindow };
             var titleLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(16, 0, 0, 0) };
             titleLeft.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Crimson, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.9", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
+            titleLeft.Children.Add(new TextBlock { Text = "SANGRIAVI v6.8.10", FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = TextMuted, VerticalAlignment = VerticalAlignment.Center });
             titleBar.Children.Add(titleLeft);
 
             var captionBtns = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
@@ -939,7 +939,7 @@ namespace SangriaVI
             var verCard = new Border { Background = BgCard, BorderBrush = BorderCol, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 12, 0, 0) };
             var verStack = new StackPanel();
             var verRow = new Grid();
-            verRow.Children.Add(new TextBlock { Text = "v6.8.9", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
+            verRow.Children.Add(new TextBlock { Text = "v6.8.10", FontSize = 12, FontWeight = FontWeights.Bold, Foreground = TextWhite });
             verRow.Children.Add(new TextBlock { Text = "FAST_MATH", FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
             verStack.Children.Add(verRow);
             verStack.Children.Add(new TextBlock { Text = "100% DXIL \u2022 Pro Audio \u2022 FG 2x", FontSize = 10.5, Foreground = TextMuted, Margin = new Thickness(0, 3, 0, 0) });
@@ -2315,14 +2315,17 @@ namespace SangriaVI
             }
             else if (idx == 3)
             {
-                // Equilibrado (12 GB+): 1080p Native 1.0 + Full Shaders + Stock engine (DLSS only if DLL present)
-                _consoleIdx = GpuVramMB >= 11500 ? 1 : 0; _resIdx = 2; _scaleIdx = 4; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 2;
-                _texMB = 4096; _bufMB = 768; _amb = 1.0; _sharpen = 0.70;
+                // Equilibrado (12 GB+): Always Series X (2199 MiB main graphics heap — Series S 1277 MiB crashes at +0x2219650 on 1080p 1.0x!)
+                // Cap texture/buffer budgets to detected GPU if someone tests this preset on <10 GB VRAM.
+                _consoleIdx = 1; _resIdx = 2; _scaleIdx = 4; _upscalerIdx = (IsRTX && HasDlssDll()) ? 1 : 0; _shaderQIdx = 2;
+                _texMB = GpuVramMB >= 10000 ? 4096 : (GpuVramMB >= 6000 ? 2048 : 1024);
+                _bufMB = GpuVramMB >= 10000 ? 768 : (GpuVramMB >= 6000 ? 384 : 0);
+                _amb = 1.0; _sharpen = 0.70;
                 _noBary = IsLegacyGpu; _noRT = !IsRTX; _fastMath = false; _ultraPotato = false; _framePacing = true; _tearing = true;
                 _softFgMode = 0; _softFgDriveOff = false; _shadowRateIdx = 0; _ambientRateIdx = 0;
                 _optisixIdx = 0; _viewDistIdx = 0; _popDensityIdx = 0; _noMainShadows = false; _noTrees = false; _noGrass = false;
                 _fsrFg = false; _dlssFg = false;
-                SetStatus(string.Format(T("Perfil Equilibrado (12 GB+) aplicado ({0} · 1080p Nativo 1.0x · Stock)."), _consoleIdx == 1 ? "Series X" : "Series S"));
+                SetStatus(string.Format(T("Perfil Equilibrado (12 GB+) aplicado (Series X · 1080p Nativo 1.0x · {0} MB texturas)."), _texMB));
             }
             SyncControlsFromState();
             SaveConfig();
@@ -2540,7 +2543,7 @@ namespace SangriaVI
                 check("Env: Custom Shader Cache Folder", envCache["SANGRIAVI_CACHE_DIR"] == @"E:\CustomSangriaCache", envCache["SANGRIAVI_CACHE_DIR"]);
                 _cacheDir = "";
                 ApplyPreset(0);
-                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 1024 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.8.9 restored (0.5x crisp + FG 2x)");
+                check("Restore Recommended Preset", _activePreset == 0 && _texMB == (RamGB >= 16 ? 1024 : 512) && _consoleIdx == 0 && _compileJobs == 8 && _softFgMode == 1 && _shadowRateIdx == 1 && _ambientRateIdx == 1 && !_fastMath && _scaleIdx == 1, "Ultra 2 GB v6.8.10 restored (0.5x crisp + FG 2x)");
 
                 // 8. Language selector (Español / English)
                 SetLanguage(1);
@@ -2871,7 +2874,12 @@ namespace SangriaVI
                 ? "51e19585b4753814,aaabcd7a8ec90db8,9f3ecb8d133084bf,2a00e6082220d9a5,a64f464c720ebaed,8f9eb68d0c6dd5cf,5dc3b25986622949,6f225b641c5b0708,a1b20bc47e3c9597,e8c962358d862e3f,17829ac71aab4e8d,afeea48bbb9913ad,02384a60fda6f2d0,731a39171b568298,34992f2b65a789a5"
                 : "51e19585b4753814,aaabcd7a8ec90db8,9f3ecb8d133084bf,2a00e6082220d9a5,a64f464c720ebaed,8f9eb68d0c6dd5cf";
             if (_shaderQIdx == 0 && _noRT)
-                env["SANGRIAVI_SKIP_SHADER_NAMES"] = "CS_RTDistantShadow,CS_CopyLatestWindFieldForRenderingWithSmooth,CS_InjectGlobalWindYFaces,CS_CopyWindFieldToCpuReadableResource,CS_CloudMultiScatteringCache,CS_VolumetricCloud,CS_CloudDensityField,CS_CloudMap,CS_TransmissionVolumetrics,CS_GatherRaymarchedLocalLightsClassified,CS_DOF2TileClassificationDownsample8x8,CS_ComputeLensParameters,CSComputeSkinningDefaultVelocity,CSComputeSkinningPedVelocity,CSComputeSkinningPedBlendShapesSecMotionVelocity,CSComputeSkinningDeformableRigidVelocity,CSComputeSkinningSecMotionVelocity,CSComputeSkinningSecMotionRigidVelocity,CSComputeSkinningPedSecMotionVelocity,CSComputeSkinningPedBlendShapesVelocity,CSComputeSkinningDeformableVelocity,CSComputeSkinningDeformableSecMotionVelocity,CSComputeSkinningDeformableSecMotionRigidVelocity,CSComputeSkinningTreeAnimVelocity,CSComputeSkinningUmWindVelocity,CSComputeTreeAnimVelocity,CSComputeCableVelocity,CSComputeRopeVelocity,VS_RopeTransformD,PS_DeferredTextured_7def2133,ptfx_VS_aba1527f,ptfx_PS_nolocallights_aba1527f,ptfx_CS_PreRenderSprite,ptfx_CS_PreRenderViewportSprite,CS_UpdateParticles,CS_DrawBatch,PS_SmhLocalShadow,CS_BatchCullPreSkinnedMeshlets_ParaboloidShadows,CS_BatchCullMeshlets_ParaboloidShadows";
+            {
+                string skipNames = "CS_RTDistantShadow,CS_CopyLatestWindFieldForRenderingWithSmooth,CS_InjectGlobalWindYFaces,CS_CopyWindFieldToCpuReadableResource,CS_CloudMultiScatteringCache,CS_VolumetricCloud,CS_CloudDensityField,CS_CloudMap,CS_TransmissionVolumetrics,CS_GatherRaymarchedLocalLightsClassified,CS_DOF2TileClassificationDownsample8x8,CS_ComputeLensParameters,CSComputeSkinningDefaultVelocity,CSComputeSkinningPedVelocity,CSComputeSkinningPedBlendShapesSecMotionVelocity,CSComputeSkinningDeformableRigidVelocity,CSComputeSkinningSecMotionVelocity,CSComputeSkinningSecMotionRigidVelocity,CSComputeSkinningPedSecMotionVelocity,CSComputeSkinningPedBlendShapesVelocity,CSComputeSkinningDeformableVelocity,CSComputeSkinningDeformableSecMotionVelocity,CSComputeSkinningDeformableSecMotionRigidVelocity,CSComputeSkinningTreeAnimVelocity,CSComputeSkinningUmWindVelocity,CSComputeTreeAnimVelocity,CSComputeCableVelocity,CSComputeRopeVelocity,VS_RopeTransformD,PS_DeferredTextured_7def2133,ptfx_VS_aba1527f,ptfx_PS_nolocallights_aba1527f,ptfx_CS_PreRenderSprite,ptfx_CS_PreRenderViewportSprite,CS_UpdateParticles,CS_DrawBatch,PS_SmhLocalShadow,CS_BatchCullPreSkinnedMeshlets_ParaboloidShadows,CS_BatchCullMeshlets_ParaboloidShadows";
+                if (_noTrees) skipNames += ",CS_Tree_BatchCull";
+                if (_noGrass) skipNames += ",CS_Grass_BatchCull";
+                env["SANGRIAVI_SKIP_SHADER_NAMES"] = skipNames;
+            }
             env["SANGRIAVI_BARRIER_MERGE"] = "1"; env["SANGRIAVI_FAST_CLAMP"] = "1"; env["SANGRIAVI_BATCH_RING"] = "4";
             env["SANGRIAVI_BATCH_NO_WAIT"] = "1"; env["SANGRIAVI_PIPELINE_WAIT_MS"] = "2000"; env["SANGRIAVI_PIPELINE_PANIC_CATCH"] = "1";
             env["SANGRIAVI_GAME_ACTIONS"] = _modMenu ? "1" : "0"; env["SANGRIAVI_GAME_ACTIONS_WARP"] = _modMenu ? "1" : "0";
